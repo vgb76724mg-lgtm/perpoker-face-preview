@@ -1,0 +1,76 @@
+import type { TableState, Banter } from "../lib/types";
+import { PlayingCard } from "./Card";
+import { Avatar } from "./Avatar";
+
+const POS_WIDE = [[50, 86], [9, 64], [13, 17], [50, 4], [87, 17], [91, 64]];
+const POS_TALL = [[50, 88], [22, 68], [22, 30], [50, 8], [78, 30], [78, 68]];
+const POS_TV = [[50, 86], [10, 64], [14, 22], [50, 10], [86, 22], [90, 64]];
+function chipColor(n: number) { return n >= 500 ? "#212121" : n >= 100 ? "#1565c0" : n >= 25 ? "#2e7d32" : "#c62828"; }
+export function ChipStack({ amount, big = false }: { amount: number; big?: boolean }) {
+  const n = Math.min(5, Math.max(1, Math.ceil(Math.log10(amount + 1))));
+  return (
+    <div className={"chipstack" + (big ? " big" : "")}>
+      <div className="chips">{Array.from({ length: n }).map((_, i) => <span key={i} className="chip" style={{ background: chipColor(amount), bottom: i * (big ? 4 : 3) }} />)}</div>
+      <span className="chipamt">{amount.toLocaleString()}</span>
+    </div>
+  );
+}
+
+export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], showHeroCards = true }: { s: TableState; heroSeat?: number; big?: boolean; banter?: Banter[]; showHeroCards?: boolean }) {
+  const rot = heroSeat >= 0 ? heroSeat : 0;
+  const tall = !big && typeof window !== "undefined" && window.innerWidth < 600;
+  const POS = tall ? POS_TALL : big ? POS_TV : POS_WIDE;
+  const winners = new Set(s.summary?.winners.map((w) => w.seat) || []);
+  const bestCards = new Set<string>();
+  const cw = big ? 92 : tall ? 40 : 46;
+  return (
+    <div className={"felt-wrap" + (big ? " big" : "")} data-testid="poker-table">
+      <div className="felt">
+        <div className="felt-inner" />
+        <div className="felt-brand">PERPOKER FACE · HIGH ROLLERS TABLE</div>
+        <div className="board" data-testid="board">
+          {[0, 1, 2, 3, 4].map((i) => s.board[i] ? <PlayingCard key={i + s.board[i]} card={s.board[i]} w={cw} className="deal-in" highlight={bestCards.has(s.board[i])} /> : <div key={i} className="card-slot" style={{ width: cw, height: cw * 1.4 }} />)}
+        </div>
+        <div className="pot" data-testid="pot">POT <b>{s.pot.toLocaleString()}</b>{s.phase !== "waiting" && <span className="blinds"> · Blinds {s.smallBlind}/{s.bigBlind}</span>}</div>
+        {s.phase === "showdown" && s.summary && (
+          <div className="result-banner" data-testid="result-banner">
+            {s.summary.winners.map((w) => <div key={w.seat}>🏆 <b>{w.name}</b> wins {w.amount.toLocaleString()}{w.handName ? " — " + w.handName : ""}</div>)}
+          </div>
+        )}
+        {s.phase === "waiting" && <div className="result-banner waiting">Waiting for the deal…</div>}
+      </div>
+      {s.seats.map((p, i) => {
+        if (!p) return <div key={i} className="seat empty" style={{ left: POS[(i - rot + 6) % 6][0] + "%", top: POS[(i - rot + 6) % 6][1] + "%" }}><div className="empty-seat">Empty seat</div></div>;
+        const k = (i - rot + 6) % 6; const [x, y] = POS[k];
+        const active = s.toAct === i; const isHero = i === heroSeat;
+        const bub = banter.filter((b) => b.botKey === p.botKey && p.isBot).slice(-1)[0];
+        const bx = x + (50 - x) * 0.42, by = y + (46 - y) * 0.5;
+        return (
+          <div key={i}>
+            <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
+              <div className="seat-cards">
+                {p.hole.length === 2 && (showHeroCards || !isHero)
+                  ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 50 : 38} className="deal-in" />)
+                  : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : 32} />) : null}
+              </div>
+              <div className="seat-body">
+                <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 64 : tall ? 34 : 42} active={active} />
+                <div className="seat-info">
+                  <div className="seat-name">{p.name}{!p.connected && !p.isBot ? " 📴" : ""}</div>
+                  <div className="seat-stack">{p.busted ? "BUSTED" : p.stack.toLocaleString()}</div>
+                </div>
+                {s.dealer === i && <div className="puck" title="Dealer">D</div>}
+                {s.phase !== "waiting" && s.phase !== "showdown" && s.sbSeat === i && <div className="blind-tag">SB</div>}
+                {s.phase !== "waiting" && s.phase !== "showdown" && s.bbSeat === i && <div className="blind-tag bb">BB</div>}
+              </div>
+              {p.lastAction && <div className={"action-badge " + p.lastAction.split(" ")[0].replace("!", "").toLowerCase()} data-testid={"action-" + i}>{p.lastAction}</div>}
+              {p.handName && s.phase === "showdown" && <div className="hand-name">{p.handName}</div>}
+              {bub && <div className="bubble" data-testid="bubble">{bub.text}</div>}
+            </div>
+            {p.bet > 0 && <div className="bet" style={{ left: bx + "%", top: by + "%" }}><ChipStack amount={p.bet} big={big} /></div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

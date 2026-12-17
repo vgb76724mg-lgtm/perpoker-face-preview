@@ -1,0 +1,118 @@
+import { useMemo, useState } from "react";
+import { usePoker, savedName, saveName, type Hello } from "../lib/socket";
+import { PokerTableView } from "../components/Table";
+import { ActionBar } from "../components/ActionBar";
+import { TopBar } from "../components/TopBar";
+import { ChatPanel, EmoteBar } from "../components/Chat";
+import { Bubbles } from "../components/Bubbles";
+import { QR } from "../components/QR";
+import { FreeBadge, Logo } from "../components/Badge";
+import { BOT_STYLE } from "../lib/bots";
+import { sfx } from "../audio/sfx";
+import { shareRecap } from "../lib/recap";
+import type { TableState, RoomMeta } from "../lib/types";
+
+export default function PlayApp() {
+  const params = new URLSearchParams(location.search);
+  const urlRoom = (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  const [hello, setHello] = useState<Hello | null>(urlRoom.length === 4 ? { mode: "join", room: urlRoom, name: savedName() || "Mate" } : null);
+  if (!hello) return <Lobby onGo={(h) => { sfx.unlock(); setHello(h); }} />;
+  return <Game hello={hello} />;
+}
+
+function Lobby({ onGo }: { onGo: (h: Hello) => void }) {
+  const [name, setName] = useState(savedName());
+  const [bots, setBots] = useState(3);
+  const [code, setCode] = useState("");
+  const nm = () => { const n = name.trim() || "You"; saveName(n); return n; };
+  return (
+    <div className="lobby" data-testid="lobby">
+      <Logo size={40} />
+      <div className="tag">No-Limit Texas Hold'em vs the <b>High Rollers</b></div>
+      <FreeBadge />
+      <div className="lineup">{Object.entries(BOT_STYLE).map(([k, b]) => <div key={k} className="lineup-av" style={{ background: b.color }} title={b.tagline}>{b.avatar}</div>)}</div>
+      <button className="big-btn solo" data-testid="btn-solo" onClick={() => onGo({ mode: "solo", name: nm(), bots: 5 })}>▶ Play Solo vs High Rollers</button>
+      <input className="name-in" placeholder="Your nickname (optional)" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
+      <div className="lobby-row">
+        <div className="lobby-card">
+          <b>👥 Create Room / Invite Mates</b>
+          <label>Bots to fill seats: <b>{bots}</b><input type="range" min={0} max={5} value={bots} onChange={(e) => setBots(Number(e.target.value))} /></label>
+          <button className="big-btn" data-testid="btn-create" onClick={() => onGo({ mode: "create", name: nm(), bots })}>Create Room</button>
+        </div>
+        <div className="lobby-card">
+          <b>🔑 Join Room</b>
+          <input className="code-in" placeholder="ABCD" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))} />
+          <button className="big-btn" disabled={code.length !== 4} onClick={() => onGo({ mode: "join", room: code, name: nm() })}>Join</button>
+        </div>
+      </div>
+      <div className="lobby-links"><a href="/tv">📺 Living-room TV table</a> · <a href="/hand">📱 Phone hand controller</a></div>
+    </div>
+  );
+}
+
+function Game({ hello }: { hello: Hello }) {
+  const { state, room, chat, banter, error, fatal, send } = usePoker(hello);
+  const [showInvite, setShowInvite] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  if (fatal) return <div className="lobby"><Logo size={32} /><p className="err">{fatal}</p><a className="big-btn" href="/play">Back to lobby</a></div>;
+  if (!state || !room) return <div className="lobby"><Logo size={32} /><p>Shuffling up and dealing…</p></div>;
+  const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
+  const inviteUrl = location.origin + "/play?room=" + room.code;
+  return (
+    <div className="play" data-testid="play-screen">
+      <TopBar right={<>{room.mode !== "solo" && <button className="code-chip" onClick={() => setShowInvite(true)} data-testid="room-code">Room {room.code} · Invite</button>}<button className="ibtn" onClick={() => setShowChat(!showChat)} title="Chat">💬</button></>}
+        settingsExtra={room.isHost ? <HostTools s={state} room={room} send={send} /> : null} />
+      <main className="play-main">
+        <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} />
+        <Bubbles items={banter.filter((b) => !b.avatar)} />
+        {showChat && <div className="chat-pop"><ChatPanel chat={chat} send={send} /></div>}
+      </main>
+      <footer className="play-foot">
+        {state.legal ? <ActionBar legal={state.legal} send={send} /> : (
+          <div className="status-row">
+            <span className="hint" data-testid="hand-hint">{state.hint ? "🃏 " + state.hint : ""}</span>
+            <span className="status">{statusText(state)}</span>
+            {me?.busted && <button className="big-btn small" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>Free Rebuy (1,000)</button>}
+            {room.isHost && (state.phase === "waiting" || (state.phase === "showdown" && !room.autoDeal)) && <button className="big-btn small" data-testid="btn-deal" onClick={() => send({ t: "start" })}>Deal Hand</button>}
+            {room.isHost && room.freeSeats > 0 && state.phase !== "preflop" && room.mode !== "solo" && <button className="big-btn small ghost" onClick={() => send({ t: "fillBots", count: 5 })}>+ Fill Bots</button>}
+            {state.phase === "showdown" && <button className="big-btn small ghost" data-testid="btn-recap" onClick={async () => { setToast(await shareRecap(state)); setTimeout(() => setToast(null), 2500); }}>Share Hand Recap</button>}
+          </div>
+        )}
+        {state.legal && state.hint && <div className="hint-mini">🃏 {state.hint}</div>}
+        <EmoteBar send={send} />
+      </footer>
+      {(error || toast) && <div className="toast">{error || toast}</div>}
+      {showInvite && (
+        <div className="drawer-bg" onClick={() => setShowInvite(false)}>
+          <div className="invite" onClick={(e) => e.stopPropagation()}>
+            <h3>Invite mates — just scan!</h3>
+            <QR url={inviteUrl} size={260} testId="invite-qr" />
+            <div className="room-code-big">{room.code}</div>
+            <p className="muted">Point your phone camera at the code. No logins, no typing.</p>
+            <button className="big-btn small" onClick={() => setShowInvite(false)}>Done</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function statusText(s: TableState): string {
+  if (s.phase === "waiting") return "Waiting for the deal…";
+  if (s.phase === "showdown") return s.summary?.winners.map((w) => w.name + " wins " + w.amount.toLocaleString()).join(" · ") || "";
+  const p = s.seats[s.toAct]; return p ? (p.isBot ? p.name + " is thinking…" : "Waiting for " + p.name + "…") : "";
+}
+
+export function HostTools({ s, room, send }: { s: TableState; room: RoomMeta; send: (m: Record<string, unknown>) => void }) {
+  const blinds = [10, 20, 50, 100];
+  return (
+    <div className="host-tools">
+      <h4>🎛️ Host dials</h4>
+      <label className="row"><input type="checkbox" checked={room.autoDeal} onChange={(e) => send({ t: "autoDeal", on: e.target.checked })} /> Auto-deal next hand</label>
+      <label className="row"><input type="checkbox" checked={s.escalate} onChange={(e) => send({ t: "settings", escalate: e.target.checked })} /> Blind escalation (double every 8 hands)</label>
+      <div className="row">Big blind: {blinds.map((b) => <button key={b} className={"preset" + (s.bigBlind === b ? " on" : "")} onClick={() => send({ t: "settings", bigBlind: b })}>{b / 2}/{b}</button>)}</div>
+      <div className="row"><button className="preset" onClick={() => send({ t: "fillBots", count: 5 })}>Fill seats with bots</button><button className="preset" onClick={() => send({ t: "removeBots" })}>Remove bots</button><button className="preset" onClick={() => send({ t: "newGame" })}>New game</button></div>
+    </div>
+  );
+}

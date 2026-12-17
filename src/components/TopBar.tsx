@@ -1,0 +1,53 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { sfx } from "../audio/sfx";
+import { voiceSlots, SLOTS, SLOT_LABEL, CHARACTERS, CHARACTER_LABEL } from "../audio/voiceSlots";
+import { setFourColour, useFourColour } from "./Card";
+import { FreeBadge, Logo } from "./Badge";
+
+function useAudio() { const [, f] = useState(0); useEffect(() => sfx.subscribe(() => f((x) => x + 1)), []); return sfx.s; }
+function useVoice() { const [, f] = useState(0); useEffect(() => voiceSlots.subscribe(() => f((x) => x + 1)), []); return voiceSlots.cfg; }
+
+export function AudioControls() {
+  const a = useAudio();
+  return (
+    <div className="audio" data-testid="audio-controls">
+      <button className={"ibtn" + (a.sfxOn ? "" : " off")} onClick={() => { sfx.unlock(); sfx.set({ sfxOn: !a.sfxOn }); }} title="Sound effects" data-testid="btn-sfx">{a.sfxOn ? "🔊" : "🔇"}</button>
+      <button className={"ibtn" + (a.musicOn ? "" : " off")} onClick={() => { sfx.unlock(); sfx.set({ musicOn: !a.musicOn }); }} title="Music">🎵</button>
+      <input className="vol" type="range" min={0} max={1} step={0.05} value={a.volume} onChange={(e) => sfx.set({ volume: Number(e.target.value) })} aria-label="Volume" />
+    </div>
+  );
+}
+
+export function SettingsDrawer({ onClose, extra }: { onClose: () => void; extra?: ReactNode }) {
+  const v = useVoice(); const four = useFourColour();
+  return (
+    <div className="drawer-bg" onClick={onClose}>
+      <div className="drawer" onClick={(e) => e.stopPropagation()} data-testid="settings-drawer">
+        <div className="drawer-head"><b>⚙️ Settings & Owner Tools</b><button className="ibtn" onClick={onClose}>✕</button></div>
+        <label className="row"><input type="checkbox" checked={four} onChange={(e) => setFourColour(e.target.checked)} /> Four-colour deck (♦ blue, ♣ green)</label>
+        {extra}
+        <h4>🎙️ Voice-lap trigger slots</h4>
+        <p className="muted">Speech bubbles now — real voice clips drop straight into these slots later.</p>
+        <div className="grid2">{SLOTS.map((s) => <label key={s} className="row"><input type="checkbox" checked={v.enabled[s]} onChange={(e) => voiceSlots.setSlot(s, e.target.checked)} /> {SLOT_LABEL[s]} <code>{s}</code></label>)}</div>
+        <h4>Characters</h4>
+        <div className="grid2">{CHARACTERS.map((c) => <label key={c} className="row"><input type="checkbox" checked={v.chars[c]} onChange={(e) => voiceSlots.setChar(c, e.target.checked)} /> {CHARACTER_LABEL[c]}</label>)}</div>
+        <label className="row dial">Cooldown per line: <b>{v.cooldownSec}s</b><input type="range" min={2} max={30} value={v.cooldownSec} onChange={(e) => voiceSlots.setCooldown(Number(e.target.value))} /></label>
+        <label className="row dial">Max lines per hand: <b>{v.maxPerHand}</b><input type="range" min={0} max={6} value={v.maxPerHand} onChange={(e) => voiceSlots.setMaxPerHand(Number(e.target.value))} /></label>
+        <FreeBadge />
+        <p className="muted small">Perpoker Face uses free play-money chips only. There is no real money, no deposits and no cash-outs. Chips have no value.</p>
+      </div>
+    </div>
+  );
+}
+
+export function TopBar({ right, settingsExtra }: { right?: ReactNode; settingsExtra?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <header className="topbar">
+      <Logo />
+      <FreeBadge compact />
+      <div className="topbar-right">{right}<AudioControls /><button className="ibtn" onClick={() => setOpen(true)} title="Settings" data-testid="btn-settings">⚙️</button></div>
+      {open && <SettingsDrawer onClose={() => setOpen(false)} extra={settingsExtra} />}
+    </header>
+  );
+}

@@ -1,0 +1,167 @@
+{
+  "at": "2026-12-17T21:24:59.908Z",
+  "passed": 31,
+  "total": 31,
+  "results": [
+    {
+      "n": "production server boots on free port 33723",
+      "ok": true,
+      "d": "Perpoker Face (free play-money) listening on :33723"
+    },
+    {
+      "n": "/healthz reports realMoney:false",
+      "ok": true,
+      "d": "{\"ok\":true,\"rooms\":0,\"realMoney\":false}"
+    },
+    {
+      "n": "/play HTTP 200",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "/play shows FREE PLAY-MONEY badge",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "/play has one-tap Play Solo button",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "landing page has no 'Follow @gav1n444'",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "solo table seats hero + 5 High Rollers",
+      "ok": true,
+      "d": "6"
+    },
+    {
+      "n": "hero sees own 2 face-up hole cards",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "bots' hole cards are face-down (backs only)",
+      "ok": true,
+      "d": "4"
+    },
+    {
+      "n": "/play: human acted (check/call/raise) 14 times incl. a raise",
+      "ok": true,
+      "d": "actions=14"
+    },
+    {
+      "n": "/play: reached showdown/hand result 3 times",
+      "ok": true,
+      "d": "🏆 Kim wins 3,075 — Flush, Ace High | 🏆 Gavin wins 280 — Flush, Jack High | 🏆 Kim wins 1,240 — Pair of Nines"
+    },
+    {
+      "n": "/play: mid-hand screenshot captured",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "/play: zero console/page errors",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "/play mobile 390x844: no horizontal overflow, zero errors",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "/tv HTTP 200",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "/tv shows 4-letter room code",
+      "ok": true,
+      "d": "XLBR"
+    },
+    {
+      "n": "/tv shows 'Scan on your phone to get your private cards!'",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=XLBR",
+      "ok": true,
+      "d": "http://localhost:33723/hand?room=XLBR"
+    },
+    {
+      "n": "TV QR is big (>= 220px)",
+      "ok": true,
+      "d": "250"
+    },
+    {
+      "n": "phone paired: TV shows phone player 'Gav' seated",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "TV 'Fill Empty Seats with Bots' adds High Rollers",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "phone cards start covered (privacy cover on)",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "phone receives its 2 private hole cards",
+      "ok": true,
+      "d": "4h Ks"
+    },
+    {
+      "n": "TV hides ALL hole cards before showdown (0 face-up, backs shown)",
+      "ok": true,
+      "d": "faceUp=0 backs=12"
+    },
+    {
+      "n": "phone CALL updates TV live",
+      "ok": true,
+      "d": "ALL-IN! 980"
+    },
+    {
+      "n": "phone RAISE updates TV live",
+      "ok": true,
+      "d": "RAISE 40"
+    },
+    {
+      "n": "phone FOLD updates TV live",
+      "ok": true,
+      "d": "FOLD"
+    },
+    {
+      "n": "TV + phone screenshots captured",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "WS privacy audit: 28 TV state frames, 0 hole cards before showdown",
+      "ok": true,
+      "d": "leaks=0 showdownFrames=1"
+    },
+    {
+      "n": "/tv zero console/page errors",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "/hand zero console/page errors",
+      "ok": true,
+      "d": ""
+    }
+  ],
+  "errors": {
+    "play": [],
+    "tv": [],
+    "hand": []
+  }
+}

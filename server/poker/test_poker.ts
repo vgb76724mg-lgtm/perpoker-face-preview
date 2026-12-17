@@ -1,0 +1,201 @@
+// Perpoker Face — unit tests + bot-vs-bot fuzz. Run: npm test
+import { evaluate, handHint } from "./evaluator.js";
+import { PokerTable, newPlayer, computePots, Player } from "./engine.js";
+import { decide, HIGH_ROLLERS } from "./bots.js";
+
+let pass = 0, fail = 0; const fails: string[] = [];
+function check(name: string, cond: boolean, detail = "") { if (cond) pass++; else { fail++; fails.push(name + (detail ? " :: " + detail : "")); } console.log((cond ? "PASS " : "FAIL ") + name + (detail ? " :: " + detail : "")); }
+const ev = (s: string) => evaluate(s.split(" "));
+
+// ---------- 1. All 10 hand rankings ----------
+const ranked: [string, string, string][] = [
+  ["Royal Flush", "As Ks Qs Js Ts 2d 3c", "Royal Flush"],
+  ["Straight Flush", "9h 8h 7h 6h 5h Ad Kc", "Straight Flush, Nine High"],
+  ["Four of a Kind", "Jc Jd Jh Js 4c 9d 2h", "Four of a Kind, Jacks"],
+  ["Full House", "Kc Kd Kh Tc Td 2s 3h", "Full House, Kings full of Tens"],
+  ["Flush", "Ad 9d 7d 4d 2d Kc Qh", "Flush, Ace High"],
+  ["Straight", "9c 8d 7h 6s 5c 2d 2h", "Straight, Nine High"],
+  ["Three of a Kind", "7c 7d 7h Ks 4c 2d 9h", "Three of a Kind, Sevens"],
+  ["Two Pair", "Ac Ad 8h 8s 4c 2d 9h", "Two Pair, Aces and Eights"],
+  ["One Pair", "Qc Qd 8h 6s 4c 2d 9h", "Pair of Queens"],
+  ["High Card", "Ac Jd 8h 6s 4c 2d 9h", "Ace High"],
+];
+let prevScore = Infinity;
+for (const [cat, cards, name] of ranked) {
+  const r = ev(cards);
+  check("rank: " + cat, r.categoryName === cat && r.name === name, r.name);
+  check("rank order: " + cat + " beats the next one down", r.score < prevScore);
+  prevScore = r.score;
+}
+// ---------- 2. Wheel ----------
+const wheel = ev("Ah 2c 3d 4s 5h Kc Qd");
+check("A-2-3-4-5 wheel is a straight", wheel.categoryName === "Straight" && wheel.name === "Straight, Five High", wheel.name);
+check("6-high straight beats the wheel", ev("2c 3d 4s 5h 6c Kd Qh").score > wheel.score);
+check("steel wheel = Straight Flush, Five High", ev("Ah 2h 3h 4h 5h Kc Qd").name === "Straight Flush, Five High");
+check("no wrap-around straight (Q-K-A-2-3)", ev("Qh Kd Ac 2s 3h 8c 9d").categoryName === "High Card");
+check("7-card picks flush over straight", ev("9h 8h 7h 2h 5h 6c Ad").categoryName === "Flush");
+check("6-card evaluation works", ev("Ac Ad Ah Kc Kd 2s").name === "Full House, Aces full of Kings");
+check("two trips make the best full house", ev("9c 9d 9h 5c 5d 5h 2s").name === "Full House, Nines full of Fives");
+// ---------- 3. Kickers ----------
+const board = "Ac 9d 7h 4s 2c";
+check("kicker: A-K beats A-Q on same pair", ev("Ad Kh " + board).score > ev("Ah Qh " + board).score);
+check("kicker: two pair 5th card decides", ev("Kc Kd Qs Qh 9c 3d 2h").score > ev("Kh Ks Qc Qd 8c 3s 2d").score);
+check("kicker: flush compares all five cards", ev("Ah Kh 9h 6h 3h 2c 2d").score > ev("Ah Kh 9h 6h 2h 3c 4d").score);
+check("kicker: quads kicker", ev("5c 5d 5h 5s Ac 2d 3h").score > ev("5c 5d 5h 5s Kc Qd Jh").score);
+check("exact tie when board plays", ev("2d 3h Ac Kd Qh Js Tc").score === ev("2c 4h Ac Kd Qh Js Tc").score);
+check("hand hint pre-flop", handHint(["Kc", "Kd"], []) === "Pocket Kings" && handHint(["Ah", "Qh"], []) === "Ace-Queen suited");
+check("hand hint on flop", handHint(["Kc", "7d"], ["Kh", "7s", "2c"]) === "Two Pair, Kings and Sevens");
+
+// ---------- 4. Side-pot math (pure) ----------
+const pots = computePots([{ seat: 0, committed: 100, live: true }, { seat: 1, committed: 300, live: true }, { seat: 2, committed: 500, live: true }, { seat: 3, committed: 50, live: false }]);
+check("3-way side pots: main 350 (x3 + 50 dead)", pots[0].amount === 350 && pots[0].eligible.join() === "0,1,2", JSON.stringify(pots));
+check("3-way side pots: side 400 (seats 1,2)", pots[1].amount === 400 && pots[1].eligible.join() === "1,2");
+check("3-way side pots: uncalled 200 back to seat 2", pots[2].amount === 200 && pots[2].eligible.join() === "2");
+check("side pots conserve chips", pots.reduce((s, p) => s + p.amount, 0) === 950);
+
+// ---------- helpers for scripted hands ----------
+function makeTable(stacks: number[], names = ["Alice", "Bob", "Cara", "Dan", "Eve", "Finn"]) {
+  const t = new PokerTable();
+  stacks.forEach((s, i) => t.addPlayer(newPlayer({ id: "p" + i, name: names[i], stack: s }), i));
+  return t;
+}
+/** Force hole cards + board for a hand that's already started. */
+function rig(t: PokerTable, holes: Record<number, string>, boardStr: string) {
+  for (const [s, h] of Object.entries(holes)) t.seats[+s]!.hole = h.split(" ");
+  const b = boardStr.split(" ");
+  const used = new Set([...Object.values(holes).join(" ").split(" "), ...b]);
+  const spare = ["2c", "2d", "2h", "2s", "3c", "3d", "3h", "3s"].filter((c) => !used.has(c));
+  const seq = [spare[0], b[0], b[1], b[2], spare[1], b[3], spare[2], b[4]]; // burn,flop x3,burn,turn,burn,river
+  t.deck = seq.reverse();
+}
+const chips = (t: PokerTable) => t.totalChips();
+
+// ---------- 5. 3-way all-in side-pot hand (engine) ----------
+{
+  const t = makeTable([100, 300, 500]);
+  t.dealer = 2; // so dealer moves to seat 0
+  t.startHand();
+  check("3-handed: dealer seat 0, SB seat 1, BB seat 2", t.dealer === 0 && t.sbSeat === 1 && t.bbSeat === 2);
+  check("3-handed: UTG (dealer) acts first pre-flop", t.toAct === 0);
+  // seat0 shortest stack gets the best hand, seat1 second best, seat2 worst
+  rig(t, { 0: "Ac Ad", 1: "Kc Kd", 2: "Qc Qd" }, "7h 8s 2h 4d Js");
+  const before = chips(t);
+  t.act(0, "allin"); t.act(1, "allin"); t.act(2, "call");
+  const s = t.lastSummary!;
+  check("3-way all-in reaches showdown", t.phase === "showdown" && s.showdown && t.board.length === 5);
+  check("seat0 (AA) wins main pot 300", t.seats[0]!.stack === 300, String(t.seats[0]!.stack));
+  check("seat1 (KK) wins side pot 400", t.seats[1]!.stack === 400, String(t.seats[1]!.stack));
+  check("seat2 (QQ) gets uncalled 200 back", t.seats[2]!.stack === 200, String(t.seats[2]!.stack));
+  check("3-way all-in conserves chips", chips(t) === before && before === 900);
+  check("bust-out event for seat 2? (no, seat 2 has chips)", !s.events.some((e) => e.kind === "bustOut" && e.seat === 2));
+}
+// ---------- 6. Split pot ----------
+{
+  const t = makeTable([1000, 1000]);
+  t.startHand();
+  rig(t, { 0: "2c 3d", 1: "2d 4c" }, "Ah Kh Qs Jd Tc");
+  t.act(t.toAct, "call"); t.act(t.toAct, "check");
+  for (let i = 0; i < 6 && t.phase !== "showdown"; i++) t.act(t.toAct, "check");
+  check("split pot: both get 1000 back (board plays Broadway)", t.seats[0]!.stack === 1000 && t.seats[1]!.stack === 1000, t.seats.map((p) => p?.stack).join());
+  check("split pot: 2 winners on one pot", t.lastSummary!.awards[0].winners.length === 2);
+}
+{ // odd chip goes to first player left of dealer
+  const t = makeTable([1000, 1000, 1000]);
+  t.smallBlind = 5; t.bigBlind = 10;
+  t.dealer = 2; t.startHand(); // D=0 SB=1 BB=2
+  rig(t, { 0: "2c 3d", 1: "2d 4c", 2: "5c 6d" }, "Ah Kh Qs Jd Tc");
+  t.act(0, "call"); t.act(1, "fold"); t.act(2, "check"); // pot 25: seat 1 dead 5
+  for (let i = 0; i < 6 && t.phase !== "showdown"; i++) t.act(t.toAct, "check");
+  const st = t.seats.slice(0, 3).map((p) => p!.stack);
+  check("odd chip: pot 25 split 13/12, odd chip to first winner left of dealer", st[2] === 1003 && st[0] === 1002 && st[1] === 995, st.join());
+}
+{
+  const t2 = makeTable([1000, 1000, 1000]); t2.dealer = 2; t2.startHand();
+  const r = t2.act(0, "raise", 30);
+  check("min-raise: raise to 30 over BB 20 rejected", !r.ok && /Minimum raise is to 40/.test(r.error || ""), r.error);
+  check("min-raise: raise to 40 accepted", t2.act(0, "raise", 40).ok);
+  const r2 = t2.act(1, "raise", 50);
+  check("min-raise: re-raise must be +20 (to 60)", !r2.ok && t2.legal(1).minRaiseTo === 60, String(t2.legal(1).minRaiseTo));
+  check("not your turn rejected", !t2.act(2, "call").ok);
+}
+// ---------- 7. Heads-up blind rules ----------
+{
+  const t = makeTable([1000, 1000]);
+  t.startHand();
+  const d = t.dealer;
+  check("heads-up: dealer posts the small blind", t.sbSeat === d && t.seats[d]!.bet === 10, "dealer " + d + " sb " + t.sbSeat);
+  check("heads-up: other player posts big blind", t.bbSeat !== d && t.seats[t.bbSeat]!.bet === 20);
+  check("heads-up: dealer/SB acts first pre-flop", t.toAct === d);
+  t.act(d, "call");
+  check("heads-up: BB gets the option after a limp", t.toAct === t.bbSeat && t.legal(t.bbSeat).canCheck && t.legal(t.bbSeat).canRaise);
+  t.act(t.bbSeat, "check");
+  check("heads-up: BB acts first post-flop", t.phase === "flop" && t.toAct === t.bbSeat);
+  t.act(t.toAct, "check"); t.act(t.toAct, "check");
+  check("heads-up: turn dealt after both check", t.phase === "turn" && t.board.length === 4);
+  t.act(t.toAct, "fold");
+  const ds = t.dealer;
+  t.startHand();
+  check("heads-up: button moves each hand", t.dealer !== ds && t.sbSeat === t.dealer);
+}
+// ---------- 8. Incomplete all-in does not re-open betting ----------
+{
+  const t = makeTable([1000, 130, 1000]);
+  t.dealer = 2; t.startHand(); // D=0, SB=1(130), BB=2
+  t.act(0, "raise", 100);        // full raise to 100 (raise of 80)
+  t.act(1, "allin");             // all-in to 130: raise of 30 < 80 => incomplete
+  check("incomplete all-in: currentBet becomes 130", t.currentBet === 130);
+  t.act(2, "call");              // BB hasn't acted: may call
+  check("incomplete all-in: original raiser can only call/fold", t.toAct === 0 && !t.legal(0).canRaise && t.legal(0).toCall === 30, JSON.stringify(t.legal(0)));
+}
+// ---------- 9. Privacy: views never leak other players' hole cards ----------
+{
+  const t = makeTable([1000, 1000, 1000]);
+  t.startHand();
+  const tv = t.view(null);
+  check("privacy: TV view has no hole cards", tv.seats.every((s) => !s || s.hole.length === 0) && tv.seats.some((s) => s && s.holeCount === 2));
+  const v0 = t.view("p0");
+  check("privacy: player sees only own 2 cards", v0.seats[0]!.hole.length === 2 && v0.seats[1]!.hole.length === 0 && v0.seats[2]!.hole.length === 0);
+  check("privacy: serialized TV view contains none of the hole cards", !t.players().some((p) => p.hole.some((c) => JSON.stringify(tv.seats).includes('"' + c + '"'))));
+}
+// ---------- 10. Fuzz: random legal actions, 2000 hands ----------
+function fuzz(hands: number, useBots: boolean, label: string) {
+  const n = useBots ? 6 : 2 + Math.floor(Math.random() * 5);
+  const t = new PokerTable();
+  if (useBots) HIGH_ROLLERS.forEach((b, i) => t.addPlayer(newPlayer({ id: "b" + i, name: b.name, isBot: true, botKey: b.key }), i));
+  else for (let i = 0; i < n; i++) t.addPlayer(newPlayer({ id: "r" + i, name: "R" + i, stack: 100 + Math.floor(Math.random() * 1500) }), i);
+  t.escalate = true; t.escalateEvery = 10;
+  let expected = t.totalChips(); let bad = 0; let actions = 0; let played = 0; let showdowns = 0; let sidePotHands = 0; let rebuys = 0;
+  const okNum = (p: Player) => Number.isInteger(p.stack) && p.stack >= 0 && Number.isInteger(p.committed) && p.committed >= 0;
+  for (let h = 0; h < hands; h++) {
+    for (const [i, p] of t.seats.entries()) if (p && p.stack === 0) { t.rebuy(i); rebuys++; expected += 1000; }
+    if (!t.startHand()) break;
+    played++;
+    let guard = 0;
+    while (t.inProgress() && guard++ < 500) {
+      const s = t.toAct; const L = t.legal(s);
+      let r;
+      if (useBots) { const d = decide(t, s); r = t.act(s, d.type, d.amount); }
+      else {
+        const roll = Math.random();
+        if (roll < 0.15) r = t.act(s, "fold");
+        else if (roll < 0.55) r = t.act(s, L.canCheck ? "check" : "call");
+        else if (roll < 0.85 && L.canRaise) r = t.act(s, "raise", L.minRaiseTo + Math.floor(Math.random() * (L.maxRaiseTo - L.minRaiseTo + 1)));
+        else if (L.canRaise) r = t.act(s, "allin");
+        else r = t.act(s, "call");
+      }
+      actions++;
+      if (!r.ok) { bad++; console.log("illegal action", r.error); t.act(s, "fold"); }
+      if (t.totalChips() !== expected || !t.players().every(okNum)) { bad++; console.log("CONSERVATION BROKEN mid-hand", t.totalChips(), expected); break; }
+    }
+    if (guard >= 500) bad++;
+    if (t.lastSummary?.showdown) showdowns++;
+    if ((t.lastSummary?.awards.length || 0) > 1) sidePotHands++;
+    if (t.totalChips() !== expected) { bad++; console.log("CONSERVATION BROKEN after hand", t.totalChips(), expected); }
+  }
+  check(label + ": " + played + " hands, " + actions + " actions, " + showdowns + " showdowns, " + sidePotHands + " multi-pot hands, " + rebuys + " rebuys — chips always = " + expected + ", zero NaN/crash/illegal", bad === 0 && played === hands, "bad=" + bad);
+}
+fuzz(50, true, "BOT FUZZ (6 High Rollers)");
+for (let i = 0; i < 4; i++) fuzz(500, false, "RANDOM FUZZ #" + (i + 1));
+
+console.log("\n==== " + pass + " passed, " + fail + " failed ====");
+if (fail) { console.log(fails.join("\n")); process.exit(1); }
