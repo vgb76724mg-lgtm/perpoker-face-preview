@@ -149,3 +149,87 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='none'%3E%3Cg fill='%23d9b45a' stroke='%23d9b45a'%3E%3Ctext x='70' y='860' font-family='Georgia,serif' font-weight='700' font-size='64' letter-spacing='10'%3E123 %C2%B7 321%3C/text%3E%3Ctext x='1420' y='860' font-family='Georgia,serif' font-weight='700' font-size='64' letter-spacing='10'%3E589%3C/text%3E%3Cg transform='translate(1400 60) scale(1.6)' stroke='none'%3E%3Cpath d='M18 8 L26 22 L40 10 L50 24 L64 10 L76 22 L84 8 L82 30 L20 30Z'/%3E%3Ccircle cx='24' cy='40' r='11'/%3E%3Ccircle cx='78' cy='40' r='11'/%3E%3Cellipse cx='51' cy='58' rx='32' ry='28'/%3E%3Cellipse cx='51' cy='70' rx='14' ry='10' fill='%2307100c'/%3E%3C/g%3E%3Cg transform='translate(40 70) scale(1.3)' stroke='none'%3E%3Cpath d='M18 8 L26 22 L40 10 L50 24 L64 10 L76 22 L84 8 L82 30 L20 30Z'/%3E%3Ccircle cx='24' cy='40' r='11'/%3E%3Ccircle cx='78' cy='40' r='11'/%3E%3Cellipse cx='51' cy='58' rx='32' ry='28'/%3E%3Cellipse cx='51' cy='70' rx='14' ry='10' fill='%2307100c'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")}
 #root{position:relative;z-index:1}
 .tv-stacks{font-size:13px;font-weight:700}.tv-stacks .preset{padding:5px 4px}
+
+/* ===== v1.3: real-life corner-peek on /hand ===== */
+.hand-stage{flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;gap:8px;position:relative}
+.peek-zone{position:relative;flex:1;height:100%;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+.fan{position:absolute;left:52px;bottom:4px;width:220px;height:200px;--peel:0}
+.fan-card{position:absolute;left:0;bottom:0;width:112px;height:157px;transform-origin:50% 115%}
+.fan-card.fc0{transform:rotate(-22deg);z-index:1}
+.fan-card.fc1{transform:rotate(-6deg) translateX(46px);z-index:2}
+.fan-face,.fan-back,.fan-shadow{position:absolute;inset:0}
+.fan-card{overflow:hidden;border-radius:9px}
+.fan-shadow{display:none}
+.fan-face .pcard,.fan-back .pcard{width:112px;height:157px;display:block}
+.fan-shadow{border-radius:14px;box-shadow:0 6px 14px #000a;transition:box-shadow .18s, transform .18s}
+/* peel: the back lifts UP off the top corner (like bending the corner toward you), revealing the bold corner indices first */
+.fan-back{transform-origin:50% 100%;transform:perspective(700px) translateY(calc(var(--peel) * 56%)) rotateX(calc(var(--peel) * 22deg)) rotate(calc(var(--peel) * 3deg));transition:transform .2s cubic-bezier(.2,.8,.3,1);backface-visibility:hidden;z-index:3;filter:drop-shadow(0 calc(var(--peel) * -6px) calc(4px + var(--peel) * 10px) #000b)}
+.fan-face{z-index:2}
+.peek-zone.revealed .fan-shadow{box-shadow:0 16px 28px #000c}
+.fan-thumbhint{position:absolute;left:112px;bottom:-4px;font-size:26px;z-index:5;opacity:.75;animation:thumbbob 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes thumbbob{50%{transform:translateY(-6px)}}
+.peek-hint{position:absolute;left:40px;bottom:180px;background:#ffd600;color:#111;font-weight:900;padding:7px 14px;border-radius:999px;z-index:9;box-shadow:0 4px 12px #000a;animation:pop2 .25s;white-space:nowrap}
+.peek-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding-bottom:6px;flex:none}
+.lock-toggle{background:#ffffff14;color:#fff;border:2px solid #ffffff44;border-radius:999px;padding:6px 11px;font-weight:800;font-size:13px;white-space:nowrap}
+.lock-toggle.on{background:#ffd600;color:#111;border-color:#111}
+.peek-caption{font-size:11px;opacity:.7;text-align:right;max-width:110px}
+.peek-zone .no-cards{position:absolute;left:0;right:0;bottom:40%;text-align:center}
+@media (max-height:700px){.fan{transform:scale(.86);transform-origin:left bottom}.peek-hint{bottom:190px}}
+
+/* peeking back floats above, semi see-through at the lifted edge */
+.peek-zone.revealed .fan-back{opacity:.96}
+.fan-card{transition:transform .2s}
+.peek-zone.revealed .fan-card.fc0{transform:rotate(-22deg) translateY(-6px)}
+.peek-zone.revealed .fan-card.fc1{transform:rotate(-6deg) translateX(46px) translateY(-6px)}
+
+/* ===== v1.3: flashing gold WINNER halo ===== */
+.seat.winner .seat-body{animation:winnerFlash .55s steps(2, jump-none) infinite;border-color:#ffd600}
+.seat.winner .avatar{animation:winnerAvatar .55s steps(2, jump-none) infinite}
+@keyframes winnerFlash{0%{box-shadow:0 0 0 3px #ffd600,0 0 18px 6px #ffd600cc,0 0 40px 12px #ff9800aa;background:#3a2c00e0}100%{box-shadow:0 0 0 3px #fff3b0,0 0 6px 2px #ffd60055;background:#000000c0}}
+@keyframes winnerAvatar{0%{filter:drop-shadow(0 0 8px #ffd600)}100%{filter:none}}
+.seat.winner::before{content:"WINNER";position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);background:#ffd600;color:#111;font-weight:900;font-size:10px;letter-spacing:1px;padding:1px 7px;border-radius:999px;border:1px solid #111;z-index:6;animation:winnerTag .55s steps(2, jump-none) infinite}
+.felt-wrap.big .seat.winner::before{font-size:15px;bottom:-16px;padding:2px 10px}
+@keyframes winnerTag{0%{opacity:1}100%{opacity:.35}}
+.result-banner:not(.waiting){animation:pop .4s, winnerBanner .7s ease-in-out .4s infinite alternate;border-color:#ffd600}
+@keyframes winnerBanner{from{box-shadow:0 0 0 0 #ffd60000;background:#000c}to{box-shadow:0 0 22px 6px #ffd600aa;background:#3a2c00e6}}
+.pcard.hl{animation:winnerCard .6s ease-in-out infinite alternate;border-radius:8%}
+@keyframes winnerCard{from{filter:drop-shadow(0 0 2px #ffd600)}to{filter:drop-shadow(0 0 10px #ffd600) drop-shadow(0 0 18px #ffb300)}}
+.hand-result{width:100%;text-align:center;font-weight:800;font-size:14px;background:#000c;border:2px solid #ffd600;border-radius:12px;padding:5px 10px;animation:winnerBanner .7s ease-in-out infinite alternate}
+.hand-result.you-won{background:#3a2c00e6;color:#ffe082}
+.fan.win-glow .fan-face .pcard{animation:winnerCard .6s ease-in-out infinite alternate}
+.fan.win-glow .fan-shadow{animation:winnerFlash .55s steps(2, jump-none) infinite;border-radius:10px}
+
+/* ===== v1.3: phone emoji pop-ups beside the sender's seat ===== */
+.emoji-pops{position:absolute;left:calc(100% - 6px);top:-16px;display:flex;flex-direction:column-reverse;gap:3px;z-index:12;pointer-events:none}
+.emoji-pop{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #ffd600;box-shadow:0 3px 8px #000a;font-size:20px;animation:emojiPop .3s cubic-bezier(.2,1.4,.4,1), emojiFade .5s ease-in 3.5s forwards}
+.felt-wrap.big .emoji-pop{width:46px;height:46px;font-size:28px}
+@keyframes emojiPop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes emojiFade{to{opacity:0;transform:translateY(-10px) scale(.8)}}
+.emoji-bar{display:flex;justify-content:flex-end;gap:5px;width:100%;padding:2px 4px 4px;flex:none}
+.emoji-btn{flex:0 1 40px;min-width:32px;height:36px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff14;font-size:19px;padding:0;transition:transform .12s}
+.emoji-btn.sent{transform:scale(1.25);background:#ffd60055}
+.tv-emoji-dials{font-size:13px}.tv-emoji-dials summary{cursor:pointer;opacity:.85}
+/* ===== v1.3: floating chat-style emoji reaction button + profile pics ===== */
+.emoji-fab-wrap{position:fixed;right:10px;bottom:150px;z-index:40;display:flex;flex-direction:column;align-items:flex-end}
+.emoji-fab{width:44px;height:44px;border-radius:50%;border:2px solid #ffd600;background:#1b1b1bcc;font-size:24px;box-shadow:0 4px 12px #000a;padding:0;line-height:1}
+.emoji-fab.open{background:#ffd60033}
+.emoji-pill{position:absolute;right:0;bottom:52px;display:flex;gap:2px;padding:5px 7px;border-radius:999px;background:#ffffff;box-shadow:0 6px 20px #000b;animation:pillIn .14s ease-out;transform-origin:bottom right}
+@keyframes pillIn{from{transform:scale(.6) translateY(8px);opacity:0}to{transform:scale(1);opacity:1}}
+.emoji-pill .emoji-btn{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:transparent;font-size:22px;padding:0}
+.emoji-pill .emoji-btn:active{background:#ffd60066;transform:scale(1.2)}
+.hand .emoji-fab-wrap{bottom:auto;top:44%;right:8px}
+.head-profile{background:none;border:0;padding:0;display:inline-flex;cursor:pointer}
+.join-profile{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;font-weight:800;margin:6px auto}
+.profile-backdrop{position:fixed;inset:0;background:#000a;z-index:80;display:flex;align-items:center;justify-content:center;padding:12px}
+.profile-sheet{background:#1d2a24;border:2px solid #ffd600;border-radius:18px;padding:14px;max-width:380px;width:100%;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:8px;color:#fff;text-align:center}
+.profile-sheet h3{margin:0}
+.profile-preview{display:flex;justify-content:center}
+.profile-badge{display:inline-flex;align-items:center;justify-content:center;overflow:hidden;border-radius:50%}
+.profile-label{font-size:13px;opacity:.8;text-align:left}
+.profile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.profile-opt{display:flex;flex-direction:column;align-items:center;gap:2px;background:#ffffff12;border:2px solid transparent;border-radius:12px;color:#fff;font-size:11px;padding:4px}
+.profile-opt img{width:52px;height:52px;border-radius:50%;object-fit:cover}
+.profile-opt.on,.profile-emo.on{border-color:#ffd600}
+.profile-emojis{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.profile-emo{width:40px;height:40px;border-radius:50%;border:2px solid transparent;background:#ffffff14;font-size:20px;color:#fff}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}

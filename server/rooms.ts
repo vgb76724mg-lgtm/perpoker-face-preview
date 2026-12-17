@@ -16,7 +16,32 @@ function send(c: Client, msg: unknown) { if (c.ws.readyState === 1) c.ws.send(JS
 function cleanName(s: unknown, fallback: string) { const n = String(s ?? "").replace(/[^\p{L}\p{N} _.'!-]/gu, "").trim().slice(0, 14); return n || fallback; }
 function newCode() { for (;;) { let c = ""; for (let i = 0; i < 4; i++) c += CODE_CHARS[randomInt(CODE_CHARS.length)]; if (!rooms.has(c)) return c; } }
 
+export const EMOJI_ALLOWED = new Set(["😂", "😮", "👀", "🔥", "😎", "🙈", "👍", "💸"]);
+export const EMOJI_COOLDOWN_MS = 1000;
+export const EMOJI_TTL_MS = 4000;
+
+// v1.3 player profile pics: "" (initials), "char:<key>", "emoji:<one emoji>", or a small image data URL (<= 60KB)
+export const AVATAR_MAX_CHARS = 60 * 1024;
+export function validAvatar(a: unknown): a is string {
+  if (typeof a !== "string") return false;
+  if (a === "") return true;
+  if (/^char:(oldbo|kim|macron|prichard|karen|tinfoil)$/.test(a)) return true;
+  if (a.startsWith("emoji:")) { const e = a.slice(6); return e.length > 0 && e.length <= 8 && !/[<>"'\s\w]/.test(e); }
+  if (a.length > AVATAR_MAX_CHARS) return false;
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(a);
+  if (!m) return false;
+  try { const buf = Buffer.from(m[2], "base64"); if (buf.length < 16) return false;
+    if (m[1] === "jpeg") return buf[0] === 0xff && buf[1] === 0xd8;
+    if (m[1] === "png") return buf.readUInt32BE(0) === 0x89504e47;
+    return buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP";
+  } catch { return false; }
+}
+
 class Room {
+  // v1.3 emoji pop-ups (host dials: on/off + max per seat 1-2)
+  emojiOn = true; emojiMax = 2; emojiSeq = 0;
+  emojis = new Map<number, { id: number; emoji: string; at: number }[]>();
+  emojiLast = new Map<string, number>();
   code = newCode(); table = new PokerTable(); clients = new Set<Client>();
   autoDeal: boolean; botTimer: NodeJS.Timeout | null = null; dealTimer: NodeJS.Timeout | null = null; idleTimer: NodeJS.Timeout | null = null;
   chat: { from: string; text: string; at: number; emote?: boolean }[] = [];
@@ -49,13 +74,15 @@ class Room {
   broadcast() {
     for (const c of this.clients) {
       const view = this.table.view(c.role === "player" ? c.playerId : null);
-      send(c, { t: "state", state: view, room: { code: this.code, mode: this.mode, autoDeal: this.autoDeal, isHost: this.isHostAction(c), role: c.role, playerId: c.playerId, humans: this.table.players().filter((p) => !p.isBot).length, bots: this.table.players().filter((p) => p.isBot).length, freeSeats: this.table.seats.filter((s) => !s).length } });
+      send(c, { t: "state", state: view, room: { code: this.code, mode: this.mode, autoDeal: this.autoDeal, isHost: this.isHostAction(c), role: c.role, playerId: c.playerId, humans: this.table.players().filter((p) => !p.isBot).length, bots: this.table.players().filter((p) => p.isBot).length, freeSeats: this.table.seats.filter((s) => !s).length, emojiOn: this.emojiOn, emojiMax: this.emojiMax } });
     }
   }
   sendAll(msg: unknown) { for (const c of this.clients) send(c, msg); }
 
   banter(pers: Personality | undefined, kind: keyof Personality["lines"], force = false) {
     if (!pers) return;
+    // Gavin: Old Bo ("Joe") speaks ONLY when he loses (lost showdown / bad beat / bust).
+    if (pers.key === "oldbo" && kind !== "lose" && kind !== "bust") return;
     const now = Date.now();
     if (!force && (now - this.lastAnyBanter < 3500 || now - (this.lastBanter.get(pers.key) || 0) < 14000 || Math.random() > 0.45)) return;
     if (force && now - (this.lastBanter.get(pers.key) || 0) < 6000) return;
@@ -80,6 +107,11 @@ class Room {
       const s = t.lastSummary!;
       for (const w of s.winners) { const p = t.seats[w.seat]; if (p?.isBot && s.awards.some((a) => a.winners.includes(w.seat) && a.eligible.length > 1 || !s.showdown)) { this.banter(PERSONALITY[p.botKey!], "win", s.winners.length === 1 && w.amount >= t.bigBlind * 10); break; } }
       for (const e of s.events) if (e.kind === "bustOut") { const p = t.seats[e.seat]; if (p?.isBot) this.banter(PERSONALITY[p.botKey!], "bust", true); }
+      { // Old Bo grumbles when he loses a contested pot (showdown loss, or caught bluffing when everyone folds to someone else)
+        const bo = t.seats.findIndex((p) => p?.botKey === "oldbo");
+        const bp = bo >= 0 ? t.seats[bo] : null;
+        if (bp && bp.inHand && !s.winners.some((w) => w.seat === bo) && !(bp.busted && s.events.some((e) => e.kind === "bustOut" && e.seat === bo))) this.banter(PERSONALITY.oldbo, "lose", true);
+      }
       if (this.autoDeal) this.scheduleDeal();
     }
     this.broadcast();
@@ -148,6 +180,8 @@ class Room {
           if (!t.inProgress()) { for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; } }
           this.sendAll({ t: "chat", from: "Dealer", text: "Starting stack set to " + t.startingStack.toLocaleString() + " Acid Chips (blinds " + t.smallBlind + "/" + t.bigBlind + ")" + (t.inProgress() ? " — applies from the next new game." : "."), at: Date.now() });
         }
+        if (typeof m.emojiOn === "boolean") { this.emojiOn = m.emojiOn; if (!this.emojiOn) { this.emojis.clear(); this.sendAll({ t: "emojiClear" }); } }
+        if (m.emojiMax === 1 || m.emojiMax === 2) { this.emojiMax = m.emojiMax; for (const [, l] of this.emojis) while (l.length > this.emojiMax) l.shift(); for (const [s, l] of this.emojis) this.sendAll({ t: "emojiSeat", seat: s, items: l }); }
         this.broadcast(); return;
       case "newGame": if (!this.isHostAction(c)) return;
         if (this.dealTimer) clearTimeout(this.dealTimer);
@@ -158,6 +192,29 @@ class Room {
         this.sendAll({ t: "chat", from: "Dealer", text: "New game! Everyone back to " + t.startingStack.toLocaleString() + " free play-money Acid Chips.", at: Date.now() });
         this.broadcast(); if (this.autoDeal) this.scheduleDeal(1500); return;
       case "rebuy": if (seat >= 0 && t.rebuy(seat)) { this.sendAll({ t: "chat", from: "Dealer", text: t.seats[seat]!.name + " grabbed a free rebuy (" + t.startingStack.toLocaleString() + " Acid Chips).", at: Date.now() }); if (this.autoDeal && !t.inProgress()) this.scheduleDeal(1500); this.broadcast(); } return;
+      case "emoji": { // v1.3 phone emoji pop-ups beside the sender's seat (max 1-2 per seat, ~1s cooldown)
+        if (!this.emojiOn) return;
+        const seat = this.table.seatOf(c.playerId || "");
+        if (seat < 0) return;
+        const emoji = String(m.emoji || "");
+        if (!EMOJI_ALLOWED.has(emoji)) return;
+        const now = Date.now();
+        if (now - (this.emojiLast.get(c.playerId!) || 0) < EMOJI_COOLDOWN_MS) return; // anti-spam
+        this.emojiLast.set(c.playerId!, now);
+        const list = (this.emojis.get(seat) || []).filter((e) => now - e.at < EMOJI_TTL_MS);
+        list.push({ id: ++this.emojiSeq, emoji, at: now });
+        while (list.length > this.emojiMax) list.shift(); // newest pushes out the oldest
+        this.emojis.set(seat, list);
+        this.sendAll({ t: "emojiSeat", seat, items: list });
+        return;
+      }
+      case "avatar": { // v1.3 set own profile pic
+        const seat = this.table.seatOf(c.playerId || "");
+        if (seat < 0) return;
+        if (!validAvatar(m.avatar)) { send(c, { t: "error", error: "Profile pic rejected — use a small photo (under 60KB), a character or an emoji." }); return; }
+        this.table.seats[seat]!.avatar = m.avatar || undefined;
+        this.broadcast(); return;
+      }
       case "chat": {
         const text = String(m.text || "").slice(0, 120).trim(); if (!text) return;
         const msg = { t: "chat", from: c.role === "tv" ? "TV" : c.name, text, at: Date.now(), emote: !!m.emote };

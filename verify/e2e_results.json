@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-17T21:40:35.828Z",
-  "passed": 31,
-  "total": 31,
+  "at": "2026-12-17T22:17:29.939Z",
+  "passed": 55,
+  "total": 55,
   "results": [
     {
-      "n": "production server boots on free port 34123",
+      "n": "production server boots on free port 46155",
       "ok": true,
-      "d": "Perpoker Face (free play-money) listening on :34123"
+      "d": "Perpoker Face (free play-money) listening on :46155"
     },
     {
       "n": "/healthz reports realMoney:false",
@@ -49,14 +49,14 @@
       "d": "4"
     },
     {
-      "n": "/play: human acted (check/call/raise) 13 times incl. a raise",
+      "n": "/play: human acted (check/call/raise) 14 times incl. a raise",
       "ok": true,
-      "d": "actions=13"
+      "d": "actions=14"
     },
     {
       "n": "/play: reached showdown/hand result 3 times",
       "ok": true,
-      "d": "🏆 Gavin wins 451 — Two Pair, Kings and Tens | 🏆 Prichard wins 5,850 — Pair of Kings | 🏆 Macron wins 2,300 — Pair of Fours"
+      "d": "🏆 Prichard wins 5,702 — Pair of Sixes | 🏆 Gavin wins 500 — Pair of Fives | 🏆 Gavin wins 500 — Two Pair, Kings and Queens"
     },
     {
       "n": "/play: mid-hand screenshot captured",
@@ -81,7 +81,7 @@
     {
       "n": "/tv shows 4-letter room code",
       "ok": true,
-      "d": "GUFM"
+      "d": "LQLP"
     },
     {
       "n": "/tv shows 'Scan on your phone to get your private cards!'",
@@ -89,9 +89,9 @@
       "d": ""
     },
     {
-      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=GUFM",
+      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=LQLP",
       "ok": true,
-      "d": "http://localhost:34123/hand?room=GUFM"
+      "d": "http://localhost:46155/hand?room=LQLP"
     },
     {
       "n": "TV QR is big (>= 220px)",
@@ -109,14 +109,34 @@
       "d": ""
     },
     {
-      "n": "phone cards start covered (privacy cover on)",
+      "n": "phone cards start face-down (covered, not revealed)",
+      "ok": true,
+      "d": "backs=2 revealed=0"
+    },
+    {
+      "n": "hold-to-peek: pressing and holding reveals the cards",
+      "ok": true,
+      "d": "revealed=1 peel=1"
+    },
+    {
+      "n": "hold-to-peek: releasing snaps the cards back face-down",
+      "ok": true,
+      "d": "revealed=0 peel=0"
+    },
+    {
+      "n": "swipe-up-to-peel reveals while held, hides on release",
+      "ok": true,
+      "d": "1->0"
+    },
+    {
+      "n": "Lock Open keeps cards face-up without holding",
       "ok": true,
       "d": ""
     },
     {
       "n": "phone receives its 2 private hole cards",
       "ok": true,
-      "d": "9h 9s"
+      "d": "Jd 2c"
     },
     {
       "n": "TV hides ALL hole cards before showdown (0 face-up, backs shown)",
@@ -131,7 +151,7 @@
     {
       "n": "phone RAISE updates TV live",
       "ok": true,
-      "d": "RAISE 400"
+      "d": "BET 50"
     },
     {
       "n": "phone FOLD updates TV live",
@@ -144,7 +164,107 @@
       "d": ""
     },
     {
-      "n": "WS privacy audit: 17 TV state frames, 0 hole cards before showdown",
+      "n": "/hand has ONE small floating 😊 button, no permanent emoji row",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "tapping 😊 instantly pops up the chat-style reaction pill (8 emojis)",
+      "ok": true,
+      "d": "buttons=8 openMs=34"
+    },
+    {
+      "n": "reaction pill does not block the bottom-left corner-peek cards",
+      "ok": true,
+      "d": "clear"
+    },
+    {
+      "n": "tapping an emoji sends it to THAT player's seat on /tv and auto-closes the bar",
+      "ok": true,
+      "d": "closed=true pops=[\"😂\"]"
+    },
+    {
+      "n": "emoji test: second phone 'Nan' seated at a different seat",
+      "ok": true,
+      "d": "Gav seat=0 Nan seat=2"
+    },
+    {
+      "n": "emoji cooldown (~1s): rapid sends don't stack beyond the accepted one",
+      "ok": true,
+      "d": "[\"😮\"]"
+    },
+    {
+      "n": "after cooldown a 2nd emoji shows: 2 on the seat",
+      "ok": true,
+      "d": "[\"😂\",\"🔥\"]"
+    },
+    {
+      "n": "send 3 (spaced): only the latest 2 show on that seat (oldest pushed out)",
+      "ok": true,
+      "d": "[\"🔥\",\"😎\"]"
+    },
+    {
+      "n": "emoji pop-ups are seat-specific (Nan's 👍 only beside Nan)",
+      "ok": true,
+      "d": "Nan=[\"👍\"] Gav=[\"🔥\",\"😎\"]"
+    },
+    {
+      "n": "emoji frames carry no hole cards (6 emojiSeat frames)",
+      "ok": true,
+      "d": "leaks=0"
+    },
+    {
+      "n": "host dial max-per-seat=1 trims to 1 emoji",
+      "ok": true,
+      "d": "[\"😎\"]"
+    },
+    {
+      "n": "max-per-seat=1: newest replaces the previous",
+      "ok": true,
+      "d": "[\"💸\"]"
+    },
+    {
+      "n": "host switch OFF clears pop-ups on TV and hides the phone 😊 button",
+      "ok": true,
+      "d": "tvPops=0 fab=0"
+    },
+    {
+      "n": "host switch ON brings the phone 😊 button back",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "emoji pop-ups fade on their own after ~4s",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "tapping your avatar badge on /hand opens the profile pic editor",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "picking a Perp Boy character shows it in that player's seat avatar on /tv",
+      "ok": true,
+      "d": "portrait=karen"
+    },
+    {
+      "n": "uploading a custom photo renders in that player's circular seat avatar on /tv",
+      "ok": true,
+      "d": "{\"p\":\"photo\",\"src\":\"data:image/jpeg;base64,/9j/4AA\",\"len\":2987,\"w\":160}"
+    },
+    {
+      "n": "profile pic remembered in localStorage",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "server rejects oversized / non-image / unknown profile payloads (6 rejections)",
+      "ok": true,
+      "d": "seat=0 avatars={\"0\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAA"
+    },
+    {
+      "n": "WS privacy audit: 45 TV state frames, 0 hole cards before showdown",
       "ok": true,
       "d": "leaks=0 showdownFrames=1"
     },

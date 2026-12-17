@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import type { TableState, RoomMeta, ChatMsg, Banter } from "./types";
+import type { TableState, RoomMeta, ChatMsg, Banter, EmojiPop } from "./types";
 import { sfx } from "../audio/sfx";
 import { voiceSlots } from "../audio/voiceSlots";
 
@@ -21,6 +21,7 @@ export function usePoker(hello: Hello | null) {
   const [room, setRoom] = useState<RoomMeta | null>(null);
   const [chat, setChat] = useState<ChatMsg[]>([]);
   const [banter, setBanter] = useState<Banter[]>([]);
+  const [emojis, setEmojis] = useState<Record<number, EmojiPop[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
@@ -51,6 +52,8 @@ export function usePoker(hello: Hello | null) {
         if (m.t === "welcome") { joinedCode.current = m.room; if (m.chat) setChat(m.chat); }
         else if (m.t === "state") { diffSounds(prev.current, m.state); prev.current = m.state; setState(m.state); setRoom(m.room); }
         else if (m.t === "chat") { setChat((c) => [...c.slice(-40), m]); if (m.emote) sfx.pop(); }
+        else if (m.t === "emojiSeat") { setEmojis((e) => ({ ...e, [m.seat]: m.items })); const ids = (m.items as EmojiPop[]).map((x) => x.id); setTimeout(() => setEmojis((e) => ({ ...e, [m.seat]: (e[m.seat] || []).filter((x) => !ids.includes(x.id) || Date.now() - x.at < 3900) })), 4050); }
+        else if (m.t === "emojiClear") { setEmojis({}); }
         else if (m.t === "banter") { addBubble({ botKey: m.botKey, name: m.name, avatar: m.avatar, text: m.text, kind: m.kind }); }
         else if (m.t === "fx") {
           const line = voiceSlots.trigger(m.kind, m.botKey || "human", m.name);
@@ -68,7 +71,7 @@ export function usePoker(hello: Hello | null) {
   }, [hello && JSON.stringify(hello)]);
 
   const send = useCallback((m: Record<string, unknown>) => { const ws = wsRef.current; if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }, []);
-  return { state, room, chat, banter, error, fatal, connected, send };
+  return { state, room, chat, banter, emojis, error, fatal, connected, send };
 }
 
 function diffSounds(a: TableState | null, b: TableState) {

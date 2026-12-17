@@ -104,11 +104,34 @@ try {
   await tv.waitForFunction(() => document.querySelectorAll('[data-testid^="seat-"] .seat-name').length >= 4, null, { timeout: 10000 });
   check("TV 'Fill Empty Seats with Bots' adds High Rollers", (await tv.locator('[data-testid^="seat-"] .seat-name').count()) === 6);
   await tv.click('[data-testid="tv-start"]');
-  await hand.waitForFunction(() => document.querySelectorAll('[data-testid="hole-cards"] svg[data-card]').length === 2, null, { timeout: 15000 });
+  await hand.waitForFunction(() => document.querySelectorAll('[data-testid="hole-cards"] svg[data-card="back"]').length === 2, null, { timeout: 15000 });
   const backsBefore = await hand.locator('[data-testid="hole-cards"] svg[data-card="back"]').count();
-  check("phone cards start covered (privacy cover on)", backsBefore === 2);
-  await hand.click('[data-testid="btn-peek"]');
-  const myCards = await hand.$$eval('[data-testid="hole-cards"] svg[data-card]', (els) => els.map((e) => e.getAttribute("data-card")));
+  const revealed0 = await hand.getAttribute('[data-testid="hole-cards"]', "data-revealed");
+  check("phone cards start face-down (covered, not revealed)", backsBefore === 2 && revealed0 === "0", "backs=" + backsBefore + " revealed=" + revealed0);
+  await hand.screenshot({ path: OUT + "hand_resting.png" });
+  // hold-to-peek: press and hold on the cards
+  const box = await hand.locator('[data-testid="hole-cards"]').boundingBox();
+  const hx = box.x + box.width * 0.3, hy = box.y + box.height - 60;
+  await hand.mouse.move(hx, hy); await hand.mouse.down(); await sleep(350);
+  const heldRevealed = await hand.getAttribute('[data-testid="hole-cards"]', "data-revealed");
+  const peelHeld = await hand.evaluate(() => getComputedStyle(document.querySelector(".fan")).getPropertyValue("--peel").trim());
+  check("hold-to-peek: pressing and holding reveals the cards", heldRevealed === "1" && Number(peelHeld) > 0.5, "revealed=" + heldRevealed + " peel=" + peelHeld);
+  await hand.screenshot({ path: OUT + "hand_peeking.png" });
+  await hand.mouse.up(); await sleep(350);
+  const relRevealed = await hand.getAttribute('[data-testid="hole-cards"]', "data-revealed");
+  const peelRel = await hand.evaluate(() => getComputedStyle(document.querySelector(".fan")).getPropertyValue("--peel").trim());
+  check("hold-to-peek: releasing snaps the cards back face-down", relRevealed === "0" && Number(peelRel) === 0, "revealed=" + relRevealed + " peel=" + peelRel);
+  // swipe up to peel
+  await hand.mouse.move(hx, hy); await hand.mouse.down(); await hand.mouse.move(hx, hy - 90, { steps: 6 }); await sleep(250);
+  const swipeRevealed = await hand.getAttribute('[data-testid="hole-cards"]', "data-revealed");
+  await hand.mouse.up(); await sleep(300);
+  const swipeRel = await hand.getAttribute('[data-testid="hole-cards"]', "data-revealed");
+  check("swipe-up-to-peel reveals while held, hides on release", swipeRevealed === "1" && swipeRel === "0", swipeRevealed + "->" + swipeRel);
+  // lock open
+  await hand.click('[data-testid="btn-lock"]'); await sleep(300);
+  const lockRevealed = await hand.getAttribute('[data-testid="hole-cards"]', "data-revealed");
+  check("Lock Open keeps cards face-up without holding", lockRevealed === "1" && (await hand.getAttribute('[data-testid="btn-lock"]', "aria-pressed")) === "true");
+  const myCards = await hand.$$eval('[data-testid="hole-cards"] .fan-face svg[data-card]', (els) => els.map((e) => e.getAttribute("data-card")));
   check("phone receives its 2 private hole cards", myCards.length === 2 && myCards.every((c) => /^[2-9TJQKA][shdc]$/.test(c)), myCards.join(" "));
   const tvFaceUp = await tv.locator('[data-testid^="seat-"] svg[data-card]:not([data-card="back"])').count();
   const tvBacks = await tv.locator('[data-testid^="seat-"] svg[data-card="back"]').count();
@@ -125,7 +148,7 @@ try {
       if (!shotTv) { const b = await tv.locator('[data-testid="board"] svg[data-card]').count(); if (b >= 3) { await sleep(300); await tv.screenshot({ path: OUT + "tv_table.png" }); shotTv = true; } }
       await sleep(200); continue;
     }
-    if (!(await hand.isVisible('[data-testid="btn-peek"].on'))) await hand.click('[data-testid="btn-peek"]');
+    if ((await hand.getAttribute('[data-testid="hole-cards"]', "data-revealed")) !== "1") await hand.click('[data-testid="btn-lock"]');
     if (!shotHand) { await sleep(250); await hand.screenshot({ path: OUT + "hand_phone.png" }); shotHand = true; }
     let did = null;
     if (!done.call && await hand.isVisible('[data-testid="btn-call"]')) { await hand.click('[data-testid="btn-call"]'); did = "call"; }
@@ -146,6 +169,124 @@ try {
   check("phone FOLD updates TV live", !!done.fold, done.fold);
   if (!shotTv) { await tv.screenshot({ path: OUT + "tv_table.png" }); }
   check("TV + phone screenshots captured", shotHand);
+  // ---------------- v1.3 phone emoji pop-ups (floating chat-style bar) ----------------
+  {
+    const code = (await tv.locator('[data-testid="tv-code"]').textContent() || "").trim();
+    const seatOfName = (nm) => tv.evaluate((n) => { const els = [...document.querySelectorAll('[data-testid^="seat-"]')]; const el = els.find((e) => (e.querySelector(".seat-name")?.textContent || "").startsWith(n)); return el ? Number(el.getAttribute("data-testid").slice(5)) : -1; }, nm);
+    const pops = (i) => tv.evaluate((k) => [...document.querySelectorAll('[data-testid="emoji-pops-' + k + '"] [data-testid="emoji-pop"]')].map((e) => e.textContent), i);
+    const waitPhase = async (pg, ph, ms = 60000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if ((await pg.locator("body").getAttribute("data-x")) === null) {} await sleep(200); if (ph()) return; } };
+    check("/hand has ONE small floating 😊 button, no permanent emoji row", (await hand.locator('[data-testid="emoji-fab"]').count()) === 1 && (await hand.locator('[data-testid="emoji-bar"]').count()) === 0);
+    const tOpen = Date.now();
+    await hand.click('[data-testid="emoji-fab"]');
+    await hand.waitForSelector('[data-testid="emoji-bar"]', { timeout: 3000 });
+    const openMs = Date.now() - tOpen;
+    const barCount = await hand.locator('[data-testid="emoji-btn"]').count();
+    check("tapping 😊 instantly pops up the chat-style reaction pill (8 emojis)", barCount === 8 && openMs < 1500, "buttons=" + barCount + " openMs=" + openMs);
+    const overlap = await hand.evaluate(() => { const b = document.querySelector('[data-testid="emoji-bar"]')?.getBoundingClientRect(); const f = document.querySelector(".fan")?.getBoundingClientRect(); if (!b || !f) return "missing"; return !(b.left < f.right && b.right > f.left && b.top < f.bottom && b.bottom > f.top) ? "clear" : "overlaps"; });
+    check("reaction pill does not block the bottom-left corner-peek cards", overlap === "clear", overlap);
+    await hand.screenshot({ path: OUT + "hand_emoji_bar.png" });
+    const seatA = await seatOfName("Gav");
+    const send = async (pg, i) => { if (!(await pg.locator('[data-testid="emoji-bar"]').count())) { await pg.click('[data-testid="emoji-fab"]'); await pg.waitForSelector('[data-testid="emoji-bar"]'); } await pg.locator('[data-testid="emoji-btn"]').nth(i).click(); };
+    await hand.locator('[data-testid="emoji-btn"]').nth(0).click(); await sleep(400);
+    const closed = (await hand.locator('[data-testid="emoji-bar"]').count()) === 0;
+    const first = await pops(seatA);
+    check("tapping an emoji sends it to THAT player's seat on /tv and auto-closes the bar", closed && first.length === 1 && first[0] === "😂", "closed=" + closed + " pops=" + JSON.stringify(first));
+    // second phone: wait until between hands so a bot seat can be freed for Nan
+    const p2ctx = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await p2ctx.addInitScript(() => { localStorage.setItem("pf_name", "Nan"); });
+    const p2 = await p2ctx.newPage(); watch(p2, "hand");
+    let seatB = -1;
+    for (let tries = 0; tries < 4 && seatB < 0; tries++) {
+      await p2.goto(BASE + "/hand?room=" + code);
+      await p2.waitForSelector('[data-testid="hand-screen"], [data-testid="hand-join"]', { timeout: 15000 }); await sleep(1000);
+      seatB = await seatOfName("Nan");
+      if (seatB < 0) { await sleep(4000); }
+    }
+    check("emoji test: second phone 'Nan' seated at a different seat", seatA >= 0 && seatB >= 0 && seatA !== seatB, "Gav seat=" + seatA + " Nan seat=" + seatB);
+    await send(hand, 1); await send(hand, 2); await sleep(300);
+    const spam = await pops(seatA);
+    check("emoji cooldown (~1s): rapid sends don't stack beyond the accepted one", spam.length <= 2, JSON.stringify(spam));
+    await sleep(4200); // clear
+    await send(hand, 0); await sleep(300);
+    await sleep(1100); await send(hand, 3); await sleep(300);
+    const two = await pops(seatA);
+    check("after cooldown a 2nd emoji shows: 2 on the seat", two.length === 2, JSON.stringify(two));
+    await sleep(1100); await send(hand, 4); await sleep(300);
+    const three = await pops(seatA);
+    check("send 3 (spaced): only the latest 2 show on that seat (oldest pushed out)", three.length === 2 && !three.includes("😂") && three.includes("😎"), JSON.stringify(three));
+    if (seatB >= 0) { await send(p2, 6); await sleep(400); }
+    const bPops = seatB >= 0 ? await pops(seatB) : []; const aAfter = await pops(seatA);
+    check("emoji pop-ups are seat-specific (Nan's 👍 only beside Nan)", bPops.length === 1 && bPops[0] === "👍" && aAfter.length === 2 && !aAfter.includes("👍"), "Nan=" + JSON.stringify(bPops) + " Gav=" + JSON.stringify(aAfter));
+    await tv.screenshot({ path: OUT + "tv_emoji.png" });
+    const emoFrames = tvFrames.filter((m) => m.t === "emojiSeat");
+    const leakE = emoFrames.filter((m) => /hole|"[2-9TJQKA][shdc]"/.test(JSON.stringify(m))).length;
+    check("emoji frames carry no hole cards (" + emoFrames.length + " emojiSeat frames)", emoFrames.length >= 3 && leakE === 0 && emoFrames.every((m) => Object.keys(m).sort().join() === "items,seat,t"), "leaks=" + leakE);
+    await tv.click('[data-testid="tv-emoji-dials"] summary');
+    await tv.click('[data-testid="tv-emoji-max-1"]'); await sleep(400);
+    const maxOne = await pops(seatA);
+    check("host dial max-per-seat=1 trims to 1 emoji", maxOne.length === 1, JSON.stringify(maxOne));
+    await sleep(1100); await send(hand, 7); await sleep(400);
+    const maxOne2 = await pops(seatA);
+    check("max-per-seat=1: newest replaces the previous", maxOne2.length === 1 && maxOne2[0] === "💸", JSON.stringify(maxOne2));
+    await tv.click('[data-testid="tv-emoji-max-2"]'); await sleep(300);
+    await tv.click('[data-testid="tv-emoji-on"]'); await sleep(500);
+    const offTv = await tv.locator('[data-testid="emoji-pop"]').count();
+    const offBar = await hand.locator('[data-testid="emoji-fab"]').count();
+    check("host switch OFF clears pop-ups on TV and hides the phone 😊 button", offTv === 0 && offBar === 0, "tvPops=" + offTv + " fab=" + offBar);
+    await tv.click('[data-testid="tv-emoji-on"]'); await sleep(500);
+    check("host switch ON brings the phone 😊 button back", (await hand.locator('[data-testid="emoji-fab"]').count()) === 1);
+    await tv.click('[data-testid="tv-emoji-dials"] summary');
+    await sleep(4200);
+    check("emoji pop-ups fade on their own after ~4s", (await tv.locator('[data-testid="emoji-pop"]').count()) === 0);
+
+    // ---------------- v1.3 player profile pics ----------------
+    await hand.click('[data-testid="hand-profile"]');
+    await hand.waitForSelector('[data-testid="profile-editor"]', { timeout: 5000 });
+    check("tapping your avatar badge on /hand opens the profile pic editor", true);
+    await hand.click('[data-testid="profile-char-karen"]'); await sleep(600);
+    const karenSeat = await tv.evaluate((k) => document.querySelector('[data-testid="seat-' + k + '"] .avatar')?.getAttribute("data-portrait"), seatA);
+    check("picking a Perp Boy character shows it in that player's seat avatar on /tv", karenSeat === "karen", "portrait=" + karenSeat);
+    await hand.click('[data-testid="hand-profile"]');
+    await hand.waitForSelector('[data-testid="profile-editor"]');
+    // custom photo upload (generated PNG fed to the file input)
+    const pngB64 = await hand.evaluate(() => { const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#ff7043"; g.fillRect(0, 0, 400, 300); g.fillStyle = "#fff"; g.beginPath(); g.arc(200, 150, 80, 0, 7); g.fill(); return c.toDataURL("image/png").split(",")[1]; });
+    await hand.setInputFiles('[data-testid="profile-file"]', { name: "selfie.png", mimeType: "image/png", buffer: Buffer.from(pngB64, "base64") });
+    await sleep(1200);
+    const photo = await tv.evaluate((k) => { const a = document.querySelector('[data-testid="seat-' + k + '"] .avatar'); const img = a?.querySelector("img"); return { p: a?.getAttribute("data-portrait"), src: (img?.getAttribute("src") || "").slice(0, 30), len: (img?.getAttribute("src") || "").length, w: img?.naturalWidth }; }, seatA);
+    check("uploading a custom photo renders in that player's circular seat avatar on /tv", photo.p === "photo" && photo.src.startsWith("data:image/jpeg;base64,") && photo.len < 60000 && photo.w === 160, JSON.stringify(photo));
+    const stored = await hand.evaluate(() => localStorage.getItem("pf_profile_v1") || "");
+    check("profile pic remembered in localStorage", stored.includes('"photo"'));
+    await tv.screenshot({ path: OUT + "tv_profile.png" });
+    await hand.screenshot({ path: OUT + "hand_profile.png" });
+    await p2ctx.close();
+    globalThis.__emojiCode = code;
+  }
+  // profile pic server-side validation (raw websocket as a seated player)
+  {
+    const code = globalThis.__emojiCode;
+    const gavId = await hand.evaluate(() => localStorage.getItem("pf_player_id"));
+    const res = await new Promise((resolve) => {
+    const ws = new WebSocket("ws://localhost:" + PORT + "/ws/poker");
+      const out = { errors: [], avatars: {} };
+      const bad = ["data:text/html;base64,PHNjcmlwdD4=", "https://example.com/x.jpg", "data:image/jpeg;base64," + Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(50000, 1)]).toString("base64"), "data:image/png;base64,AAAAAAAAAAAAAAAAAAAAAAAA", "char:trump", "<img src=x>"];
+      let mySeat = -1, lastState = null, step = -1;
+      ws.onopen = () => ws.send(JSON.stringify({ t: "hello", mode: "join", room: code, name: "Gav", playerId: gavId }));
+      ws.onmessage = (ev) => {
+        const m = JSON.parse(ev.data);
+        if (m.t === "error") { out.errors.push(m.error); if (mySeat >= 0 && lastState) { out.avatars[step] = lastState.seats[mySeat]?.avatar || ""; step++; if (step < bad.length) ws.send(JSON.stringify({ t: "avatar", avatar: bad[step] })); else { ws.close(); resolve({ ...out, mySeat }); } } return; }
+        if (m.t !== "state") return;
+        lastState = m.state;
+        if (mySeat < 0) { mySeat = m.state.youSeat; if (mySeat < 0) return; }
+        if (step >= 0 && step < bad.length) out.avatars[step] = m.state.seats[mySeat]?.avatar || "";
+        step++;
+        if (step < bad.length) ws.send(JSON.stringify({ t: "avatar", avatar: bad[step] }));
+        else { ws.close(); resolve({ ...out, mySeat }); }
+      };
+      setTimeout(() => { try { ws.close(); } catch {} resolve({ ...out, mySeat, timeout: true }); }, 12000);
+    });
+    const rejectedAll = res.mySeat >= 0 && Object.values(res.avatars).every((a) => !a || String(a).startsWith("data:image/jpeg;base64,/9j/4AA"));
+    check("server rejects oversized / non-image / unknown profile payloads (" + res.errors.length + " rejections)", res.mySeat >= 0 && res.errors.length >= 6 && rejectedAll, "seat=" + res.mySeat + " avatars=" + JSON.stringify(res.avatars).slice(0, 200));
+  }
   // privacy audit over every websocket frame the TV received
   let leaks = 0, stateFrames = 0, sdFrames = 0;
   for (const m of tvFrames) {

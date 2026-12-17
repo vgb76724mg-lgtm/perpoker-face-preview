@@ -10,7 +10,7 @@ const subs = new Set<() => void>();
 export function setFourColour(on: boolean) { fourColour = on; try { localStorage.setItem("pf_four_colour", on ? "1" : "0"); } catch { /* */ } subs.forEach((s) => s()); }
 export function useFourColour(): boolean { const [v, setV] = useState(fourColour); useEffect(() => { const s = () => setV(fourColour); subs.add(s); return () => { subs.delete(s); }; }, []); return v; }
 
-export function PlayingCard({ card, w = 60, faceDown = false, dim = false, highlight = false, className = "" }: { card?: string; w?: number; faceDown?: boolean; dim?: boolean; highlight?: boolean; className?: string }) {
+export function PlayingCard({ card, w = 60, faceDown = false, dim = false, highlight = false, className = "", bigIndex = false }: { card?: string; w?: number; faceDown?: boolean; dim?: boolean; highlight?: boolean; className?: string; bigIndex?: boolean }) {
   const four = useFourColour();
   const h = Math.round(w * 1.4);
   if (faceDown || !card) {
@@ -35,8 +35,18 @@ export function PlayingCard({ card, w = 60, faceDown = false, dim = false, highl
   return (
     <svg className={"pcard face " + (dim ? "dim " : "") + (highlight ? "hl " : "") + className} width={w} height={h} viewBox="0 0 100 140" data-card={card} aria-label={label + " of " + su.name}>
       <rect x="1" y="1" width="98" height="138" rx="9" fill="#fff" stroke={highlight ? "#ffd600" : "#222"} strokeWidth={highlight ? 5 : 1.5} />
-      <text x="9" y="36" fontSize={label.length > 1 ? 30 : 36} fontWeight="900" fill={col} fontFamily="Arial Black, Arial, sans-serif" letterSpacing="-2">{label}</text>
-      <text x="10" y="64" fontSize="28" fill={col}>{su.glyph}</text>
+      {bigIndex ? (
+        <>
+          {/* v1.3: bold corner index for the phone corner-peek */}
+          <text x="8" y="44" fontSize={label.length > 1 ? 40 : 48} fontWeight="900" fill={col} stroke={col} strokeWidth="1.5" fontFamily="Arial Black, Arial, sans-serif" letterSpacing="-3">{label}</text>
+          <text x="11" y="84" fontSize="38" fill={col}>{su.glyph}</text>
+        </>
+      ) : (
+        <>
+          <text x="9" y="36" fontSize={label.length > 1 ? 30 : 36} fontWeight="900" fill={col} fontFamily="Arial Black, Arial, sans-serif" letterSpacing="-2">{label}</text>
+          <text x="10" y="64" fontSize="28" fill={col}>{su.glyph}</text>
+        </>
+      )}
       <text x="64" y="118" fontSize="58" fill={col} textAnchor="middle">{su.glyph}</text>
       <g transform="rotate(180 50 70)"><text x="9" y="30" fontSize="22" fontWeight="900" fill={col} fontFamily="Arial Black, Arial, sans-serif">{label}</text></g>
     </svg>

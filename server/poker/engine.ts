@@ -25,7 +25,7 @@ export interface HandSummary {
   handNo: number; board: Card[]; showdown: boolean;
   awards: PotAward[];
   winners: { seat: number; name: string; amount: number; handName?: string }[];
-  revealed: { seat: number; name: string; hole: Card[]; handName: string; category: number }[];
+  revealed: { seat: number; name: string; hole: Card[]; handName: string; category: number; best?: Card[] }[];
   events: HandEvent[];
   log: string[];
 }
@@ -265,7 +265,7 @@ export class PokerTable {
     for (const w of winnersList) this.log.push(w.name + " wins " + w.amount + (w.handName ? " with " + w.handName : ""));
     this.lastSummary = {
       handNo: this.handNo, board: [...this.board], showdown, awards, winners: winnersList, events, log: [...this.log],
-      revealed: showdown ? [...results.entries()].map(([seat, r]) => ({ seat, name: this.seats[seat]!.name, hole: [...this.seats[seat]!.hole], handName: r.name, category: r.category })) : [],
+      revealed: showdown ? [...results.entries()].map(([seat, r]) => ({ seat, name: this.seats[seat]!.name, hole: [...this.seats[seat]!.hole], handName: r.name, category: r.category, best: [...r.best] })) : [],
     };
     this.phase = "showdown"; this.toAct = -1;
   }

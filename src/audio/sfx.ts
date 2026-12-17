@@ -40,6 +40,8 @@ class Sfx {
   chips(n = 3) { if (!this.ok()) return; for (let i = 0; i < n; i++) { const w = i * 0.055 + Math.random() * 0.02; this.tone(2600 + Math.random() * 900, 0.07, "sine", 0.12, w); this.tone(4100 + Math.random() * 600, 0.05, "sine", 0.06, w); this.noise(0.03, 0.2, w, 5000); } }
   knock() { if (!this.ok()) return; for (const w of [0, 0.13]) { this.tone(150, 0.09, "sine", 0.5, w, 70); this.noise(0.04, 0.35, w, 0, 900); } }
   fold() { if (!this.ok()) return; this.noise(0.16, 0.25, 0, 0, 1200); }
+  flick() { if (!this.ok()) return; this.noise(0.07, 0.55, 0, 2200); this.noise(0.05, 0.35, 0.05, 3200); this.tone(1200, 0.04, "triangle", 0.06, 0.02); }
+  setDown() { if (!this.ok()) return; this.noise(0.09, 0.28, 0, 0, 1400); this.tone(180, 0.06, "sine", 0.12, 0, 90); }
   pop() { if (!this.ok()) return; this.tone(600, 0.08, "sine", 0.2, 0, 1200); }
   yourTurn() { if (!this.ok()) return; this.tone(880, 0.12, "triangle", 0.18); this.tone(1320, 0.16, "triangle", 0.15, 0.1); }
   allIn() { if (!this.ok()) return; for (let i = 0; i < 6; i++) this.tone(90, 0.12, "sine", 0.7, i * 0.07, 50); this.noise(0.5, 0.25, 0.42, 3000); [196, 247, 294, 392].forEach((f, i) => this.tone(f, 0.6, "sawtooth", 0.07, 0.45 + i * 0.02)); }

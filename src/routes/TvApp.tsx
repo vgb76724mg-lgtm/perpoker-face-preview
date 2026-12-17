@@ -11,7 +11,7 @@ import { sfx } from "../audio/sfx";
 
 export default function TvApp() {
   const hello = useMemo(() => ({ mode: "tv" as const }), []);
-  const { state, room, chat, banter, send } = usePoker(hello);
+  const { state, room, chat, banter, emojis, send } = usePoker(hello);
   if (!state || !room) return <div className="lobby"><Logo size={48} /><p>Setting up the living-room table…</p><FreeBadge /></div>;
   const handUrl = location.origin + "/hand?room=" + room.code;
   const humans = state.seats.filter((p) => p && !p.isBot).length;
@@ -20,7 +20,7 @@ export default function TvApp() {
     <div className="tv" data-testid="tv-screen">
       <div className="tv-main">
         <div className="tv-head"><Logo size={30} /><FreeBadge /><AudioControls /></div>
-        <PokerTableView s={state} big banter={banter} />
+        <PokerTableView s={state} big banter={banter} emojis={emojis} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
         <div className="tv-status">{statusText(state)}</div>
       </div>
@@ -36,6 +36,10 @@ export default function TvApp() {
           <button className="big-btn ghost" data-testid="tv-new" onClick={() => host({ t: "newGame" })}>🔄 New Game</button>
           <div className="row tv-stacks" data-testid="tv-stack-presets"><span>Acid Chips:</span>{[1000, 5000, 10000].map((v) => <button key={v} className={"preset" + (state.startingStack === v ? " on" : "")} data-testid={"tv-stack-" + v} onClick={() => host({ t: "settings", startingStack: v })}>{v.toLocaleString()}</button>)}</div>
           <label className="row"><input type="checkbox" checked={room.autoDeal} onChange={(e) => host({ t: "autoDeal", on: e.target.checked })} /> Auto-deal</label>
+          <details className="tv-emoji-dials" data-testid="tv-emoji-dials"><summary>🎛️ Emoji pop-ups (host)</summary>
+            <label className="row"><input type="checkbox" data-testid="tv-emoji-on" checked={room.emojiOn !== false} onChange={(e) => host({ t: "settings", emojiOn: e.target.checked })} /> Show phone emojis</label>
+            <div className="row" data-testid="tv-emoji-max"><span>Max per seat:</span>{[1, 2].map((v) => <button key={v} className={"preset" + ((room.emojiMax ?? 2) === v ? " on" : "")} data-testid={"tv-emoji-max-" + v} onClick={() => host({ t: "settings", emojiMax: v })}>{v}</button>)}</div>
+          </details>
           <div className="muted">{humans} on phones · {room.bots} High Rollers · {room.freeSeats} free seats</div>
         </div>
         <ChatPanel chat={chat} compact />

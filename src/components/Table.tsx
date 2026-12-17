@@ -1,4 +1,4 @@
-import type { TableState, Banter } from "../lib/types";
+import type { TableState, Banter, EmojiPop } from "../lib/types";
 import { PlayingCard } from "./Card";
 import { Avatar } from "./Avatar";
 import { FeltDecor, RailPins } from "./Decor";
@@ -17,12 +17,14 @@ export function ChipStack({ amount, big = false }: { amount: number; big?: boole
   );
 }
 
-export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], showHeroCards = true }: { s: TableState; heroSeat?: number; big?: boolean; banter?: Banter[]; showHeroCards?: boolean }) {
+export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], showHeroCards = true, emojis = {} }: { s: TableState; heroSeat?: number; big?: boolean; banter?: Banter[]; showHeroCards?: boolean; emojis?: Record<number, EmojiPop[]> }) {
   const rot = heroSeat >= 0 ? heroSeat : 0;
   const tall = !big && typeof window !== "undefined" && window.innerWidth < 600;
   const POS = tall ? POS_TALL : big ? POS_TV : POS_WIDE;
   const winners = new Set(s.summary?.winners.map((w) => w.seat) || []);
+  // v1.3: highlight the winning 5 cards (from showdown reveals) on the board
   const bestCards = new Set<string>();
+  if (s.phase === "showdown" && s.summary?.showdown) for (const rv of s.summary.revealed) if (winners.has(rv.seat)) for (const c of rv.best || []) bestCards.add(c);
   const cw = big ? 92 : tall ? 40 : 46;
   return (
     <div className={"felt-wrap" + (big ? " big" : "")} data-testid="poker-table">
@@ -57,11 +59,11 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
             <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
               <div className="seat-cards">
                 {p.hole.length === 2 && (showHeroCards || !isHero)
-                  ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 50 : 38} className="deal-in" />)
+                  ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 50 : 38} className="deal-in" highlight={s.phase === "showdown" && winners.has(i) && !!s.summary?.revealed.find((rv) => rv.seat === i)?.best?.includes(c)} />)
                   : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : 32} />) : null}
               </div>
               <div className="seat-body">
-                <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 64 : tall ? 34 : 42} active={active} />
+                <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 64 : tall ? 34 : 42} active={active} avatar={p.avatar} />
                 <div className="seat-info">
                   <div className="seat-name">{p.name}{!p.connected && !p.isBot ? " 📴" : ""}</div>
                   <div className="seat-stack">{p.busted ? "BUSTED" : p.stack.toLocaleString()}</div>
@@ -72,6 +74,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
               </div>
               {p.lastAction && <div className={"action-badge " + p.lastAction.split(" ")[0].replace("!", "").toLowerCase()} data-testid={"action-" + i}>{p.lastAction}</div>}
               {p.handName && s.phase === "showdown" && <div className="hand-name">{p.handName}</div>}
+              {(emojis[i] || []).length > 0 && <div className="emoji-pops" data-testid={"emoji-pops-" + i}>{(emojis[i] || []).map((e) => <span key={e.id} className="emoji-pop" data-testid="emoji-pop">{e.emoji}</span>)}</div>}
               {bub && <div className="bubble" data-testid="bubble">{bub.text}</div>}
             </div>
             {p.bet > 0 && <div className="bet" style={{ left: bx + "%", top: by + "%" }}><ChipStack amount={p.bet} big={big} /></div>}

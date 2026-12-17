@@ -17,7 +17,7 @@ app.get(["/", "/play", "/tv", "/hand"], (_req, res) => { res.sendFile(path.join(
 app.use((_req, res) => { res.status(404).send("Not found"); });
 
 const server = createServer(app);
-const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 96 * 1024 });
 server.on("upgrade", (req, socket, head) => {
   if ((req.url || "").split("?")[0] !== "/ws/poker") { socket.destroy(); return; }
   wss.handleUpgrade(req, socket, head, (ws) => attach(ws));

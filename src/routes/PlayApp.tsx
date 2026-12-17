@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePoker, savedName, saveName, type Hello } from "../lib/socket";
 import { PokerTableView } from "../components/Table";
 import { ActionBar } from "../components/ActionBar";
 import { TopBar } from "../components/TopBar";
+import { EmojiFab } from "../components/EmojiFab";
+import { ProfileEditor, ProfileBadge, loadProfile, saveProfile, profileToAvatar, type Profile } from "../components/ProfilePic";
 import { ChatPanel, EmoteBar } from "../components/Chat";
 import { Bubbles } from "../components/Bubbles";
 import { QR } from "../components/QR";
@@ -52,8 +54,11 @@ function Lobby({ onGo }: { onGo: (h: Hello) => void }) {
 }
 
 function Game({ hello }: { hello: Hello }) {
-  const { state, room, chat, banter, error, fatal, send } = usePoker(hello);
+  const { state, room, chat, banter, emojis, error, fatal, send } = usePoker(hello);
   const [showInvite, setShowInvite] = useState(false);
+  const [prof, setProf] = useState<Profile>(loadProfile()); const [editProf, setEditProf] = useState(false);
+  const seated = !!state && state.youSeat >= 0;
+  useEffect(() => { if (seated) send({ t: "avatar", avatar: profileToAvatar(loadProfile()) }); }, [seated, send]);
   const [showChat, setShowChat] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   if (fatal) return <div className="lobby"><Logo size={32} /><p className="err">{fatal}</p><a className="big-btn" href="/play">Back to lobby</a></div>;
@@ -62,13 +67,15 @@ function Game({ hello }: { hello: Hello }) {
   const inviteUrl = location.origin + "/play?room=" + room.code;
   return (
     <div className="play" data-testid="play-screen">
-      <TopBar right={<>{room.mode !== "solo" && <button className="code-chip" onClick={() => setShowInvite(true)} data-testid="room-code">Room {room.code} · Invite</button>}<button className="ibtn" onClick={() => setShowChat(!showChat)} title="Chat">💬</button></>}
+      <TopBar right={<>{room.mode !== "solo" && <button className="code-chip" onClick={() => setShowInvite(true)} data-testid="room-code">Room {room.code} · Invite</button>}<button className="ibtn" onClick={() => setShowChat(!showChat)} title="Chat">💬</button>{state.youSeat >= 0 && <button className="head-profile" data-testid="play-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}</>}
         settingsExtra={room.isHost ? <HostTools s={state} room={room} send={send} /> : null} />
       <main className="play-main">
-        <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} />
+        <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} emojis={emojis} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
         {showChat && <div className="chat-pop"><ChatPanel chat={chat} send={send} /></div>}
       </main>
+      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} />
+      {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={(p) => { setProf(p); saveProfile(p); send({ t: "avatar", avatar: profileToAvatar(p) }); }} onClose={() => setEditProf(false)} />}
       <footer className="play-foot">
         {state.legal ? <ActionBar legal={state.legal} send={send} /> : (
           <div className="status-row">
@@ -115,6 +122,8 @@ export function HostTools({ s, room, send }: { s: TableState; room: RoomMeta; se
       <label className="row"><input type="checkbox" checked={room.autoDeal} onChange={(e) => send({ t: "autoDeal", on: e.target.checked })} /> Auto-deal next hand</label>
       <label className="row"><input type="checkbox" checked={s.escalate} onChange={(e) => send({ t: "settings", escalate: e.target.checked })} /> Blind escalation (double every 8 hands)</label>
       <div className="row">Big blind: {blinds.map((b) => <button key={b} className={"preset" + (s.bigBlind === b ? " on" : "")} onClick={() => send({ t: "settings", bigBlind: b })}>{b / 2}/{b}</button>)}</div>
+      <label className="row"><input type="checkbox" data-testid="emoji-on" checked={room.emojiOn !== false} onChange={(e) => send({ t: "settings", emojiOn: e.target.checked })} /> 😂 Phone emoji pop-ups</label>
+      <div className="row" data-testid="emoji-max">Max emojis per seat: {[1, 2].map((v) => <button key={v} className={"preset" + ((room.emojiMax ?? 2) === v ? " on" : "")} data-testid={"emoji-max-" + v} onClick={() => send({ t: "settings", emojiMax: v })}>{v}</button>)}</div>
       <div className="row"><button className="preset" onClick={() => send({ t: "fillBots", count: 5 })}>Fill seats with bots</button><button className="preset" onClick={() => send({ t: "removeBots" })}>Remove bots</button><button className="preset" onClick={() => send({ t: "newGame" })}>New game</button></div>
     </div>
   );

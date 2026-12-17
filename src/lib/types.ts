@@ -9,7 +9,7 @@ export interface Summary {
   handNo: number; board: Card[]; showdown: boolean;
   awards: { amount: number; eligible: number[]; winners: number[]; share: number[]; handName?: string }[];
   winners: { seat: number; name: string; amount: number; handName?: string }[];
-  revealed: { seat: number; name: string; hole: Card[]; handName: string; category: number }[];
+  revealed: { seat: number; name: string; hole: Card[]; handName: string; category: number; best?: Card[] }[];
   events: { kind: string; seat: number; name: string; detail?: string }[];
   log: string[];
 }
@@ -19,6 +19,7 @@ export interface TableState {
   smallBlind: number; bigBlind: number; escalate: boolean; currentBet: number; startingStack: number;
   seats: (SeatView | null)[]; youSeat: number; legal: Legal | null; hint: string; summary: Summary | null;
 }
-export interface RoomMeta { code: string; mode: "solo" | "online" | "tv"; autoDeal: boolean; isHost: boolean; role: "player" | "tv" | "spectator"; playerId: string | null; humans: number; bots: number; freeSeats: number }
+export interface RoomMeta { code: string; mode: "solo" | "online" | "tv"; autoDeal: boolean; isHost: boolean; role: "player" | "tv" | "spectator"; playerId: string | null; humans: number; bots: number; freeSeats: number; emojiOn?: boolean; emojiMax?: number }
+export interface EmojiPop { id: number; emoji: string; at: number }
 export interface ChatMsg { from: string; text: string; at: number; emote?: boolean }
 export interface Banter { id: number; botKey: string; name: string; avatar: string; text: string; seat?: number; kind?: string }

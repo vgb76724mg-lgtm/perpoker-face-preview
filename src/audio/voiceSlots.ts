@@ -42,6 +42,8 @@ class VoiceSlots {
   trigger(kind: string, character: string, name: string): string | null {
     const slot = KIND_TO_SLOT[kind]; if (!slot) return null;
     const ch = LINES[character] ? character : "human";
+    // Gavin: Old Bo only speaks when he loses (bad beat / bust out)
+    if (ch === "oldbo" && slot !== "onBadBeat" && slot !== "onBustOut") return null;
     if (!this.cfg.enabled[slot] || !this.cfg.chars[ch]) return null;
     const now = Date.now(); const k = ch + ":" + slot;
     if (now - (this.last.get(k) || 0) < this.cfg.cooldownSec * 1000) return null;

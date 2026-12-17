@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePoker, savedName, saveName, type Hello } from "../lib/socket";
 import { PlayingCard } from "../components/Card";
 import { ActionBar } from "../components/ActionBar";
@@ -7,53 +7,127 @@ import { EmoteBar } from "../components/Chat";
 import { FreeBadge, Logo } from "../components/Badge";
 import { sfx } from "../audio/sfx";
 import { statusText } from "./PlayApp";
+import { EmojiFab } from "../components/EmojiFab";
+import { ProfileEditor, ProfileBadge, loadProfile, saveProfile, profileToAvatar, type Profile } from "../components/ProfilePic";
 
 export default function HandApp() {
   const params = new URLSearchParams(location.search);
   const urlRoom = (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   const [hello, setHello] = useState<Hello | null>(urlRoom.length === 4 ? { mode: "hand", room: urlRoom, name: savedName() || "Mate " + (10 + Math.floor(Math.random() * 90)) } : null);
   const [code, setCode] = useState(urlRoom); const [name, setName] = useState(savedName());
+  const [prof, setProf] = useState<Profile>(loadProfile()); const [editProf, setEditProf] = useState(false);
   if (!hello) return (
     <div className="hand-join" data-testid="hand-join">
       <Logo size={30} /><FreeBadge compact />
       <p>Scan the QR on the TV — or type the 4-letter room code:</p>
       <input className="code-in" placeholder="ABCD" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))} />
       <input className="name-in" placeholder="Nickname" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
+      <button className="join-profile" data-testid="join-profile" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={name} size={64} /><span>📸 Set your profile pic</span></button>
+      {editProf && <ProfileEditor value={prof} name={name} onChange={(p) => { setProf(p); saveProfile(p); }} onClose={() => setEditProf(false)} />}
       <button className="big-btn" disabled={code.length !== 4} onClick={() => { const n = name.trim() || "Mate"; saveName(n); sfx.unlock(); setHello({ mode: "hand", room: code, name: n }); }}>Sit Down</button>
     </div>
   );
   return <Hand hello={hello} />;
 }
 
+const HINT_KEY = "pf_peek_hint_seen_v1";
+
 function Hand({ hello }: { hello: Hello }) {
-  const { state, room, error, fatal, send } = usePoker(hello);
-  const [peek, setPeek] = useState(false); const [hold, setHold] = useState(false);
+  const { state, room, error, fatal, send, emojis } = usePoker(hello);
+  const [prof, setProf] = useState<Profile>(loadProfile()); const [editProf, setEditProf] = useState(false);
+  const applyProfile = (p: Profile) => { setProf(p); saveProfile(p); send({ t: "avatar", avatar: profileToAvatar(p) }); };
+  const seated = !!state && state.youSeat >= 0;
+  useEffect(() => { if (seated) send({ t: "avatar", avatar: profileToAvatar(loadProfile()) }); }, [seated, send]);
+  const [locked, setLocked] = useState(false);   // "Lock Open" for solo / remote players
+  const [holding, setHolding] = useState(false); // thumb is down on the cards
+  const [lift, setLift] = useState(0);           // 0..1 peel amount while sliding up
+  const [hint, setHint] = useState(false);
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const revealed = locked || holding;
+
+  // one-time 2-second flash hint, once per phone
+  const hasCards = !!state && state.youSeat >= 0 && (state.seats[state.youSeat]?.hole.length ?? 0) === 2;
+  useEffect(() => {
+    if (!hasCards) return;
+    let seen = false; try { seen = localStorage.getItem(HINT_KEY) === "1"; } catch { /* */ }
+    if (seen) return;
+    try { localStorage.setItem(HINT_KEY, "1"); } catch { /* */ }
+    setHint(true);
+    const t = setTimeout(() => setHint(false), 2000);
+    return () => clearTimeout(t);
+  }, [hasCards]);
+
   if (fatal) return <div className="hand-join"><Logo size={28} /><p className="err">{fatal}</p><a className="big-btn" href="/hand">Try another code</a></div>;
   if (!state || !room) return <div className="hand-join"><Logo size={28} /><p>Joining table {hello.room}…</p></div>;
   const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
-  const show = peek || hold;
   const myTurn = !!state.legal;
+
+  const release = () => {
+    if (!start.current) return;
+    start.current = null;
+    setHolding((h) => { if (h && !locked) sfx.setDown(); return false; });
+    setLift(0);
+  };
+  const onDown = (e: React.PointerEvent) => {
+    sfx.unlock();
+    if (!me || me.hole.length !== 2) return;
+    start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* */ }
+    setHolding(true); setLift(1); setHint(false);
+    if (!locked) sfx.flick();
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (!start.current || start.current.id !== e.pointerId) return;
+    const dy = start.current.y - e.clientY; // swipe up = positive
+    setLift(Math.max(0.35, Math.min(1, 0.55 + dy / 120)));
+  };
+
+  const peel = locked ? 1 : holding ? lift : 0;
   return (
-    <div className={"hand" + (myTurn ? " my-turn" : "")} data-testid="hand-screen" onPointerDown={() => sfx.unlock()}>
-      <div className="hand-head"><Logo size={16} /><span className="code-chip">Room {room.code}</span><AudioControls /></div>
+    <div className={"hand" + (myTurn ? " my-turn" : "")} data-testid="hand-screen">
+      <div className="hand-head"><Logo size={16} /><span className="code-chip">Room {room.code}</span>{state.youSeat >= 0 && <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}<AudioControls /></div>
       <FreeBadge compact />
       <div className="hand-board" data-testid="hand-board">
         {[0, 1, 2, 3, 4].map((i) => state.board[i] ? <PlayingCard key={i} card={state.board[i]} w={52} /> : <div key={i} className="card-slot" style={{ width: 52, height: 73 }} />)}
       </div>
       <div className="hand-pot">POT <b>{state.pot.toLocaleString()}</b></div>
-      <div className="hand-cards" data-testid="hole-cards"
-        onPointerDown={() => setHold(true)} onPointerUp={() => setHold(false)} onPointerLeave={() => setHold(false)}>
-        {me && me.hole.length === 2 ? (
-          <>
-            {me.hole.map((c) => <div key={c} className="hole-wrap">{show ? <PlayingCard card={c} w={138} className="deal-in" /> : <PlayingCard faceDown w={138} />}</div>)}
-            {!show && <div className="peek-cover">👆 Hold to peek</div>}
-          </>
-        ) : <div className="no-cards">{me?.busted ? "You're busted!" : state.phase === "showdown" || state.phase === "waiting" ? "Waiting for the next deal…" : "Sitting this hand out"}</div>}
+      {state.phase === "showdown" && state.summary && (
+        <div className={"hand-result" + (state.summary.winners.some((w) => w.seat === state.youSeat) ? " you-won" : "")} data-testid="hand-result">
+          {state.summary.winners.some((w) => w.seat === state.youSeat) ? "🏆 YOU WIN! " : "🏆 "}
+          {state.summary.winners.map((w) => w.name + " wins " + w.amount.toLocaleString() + (w.handName ? " — " + w.handName : "")).join(" · ")}
+        </div>
+      )}
+
+      <div className="hand-stage">
+        <div className={"peek-zone" + (revealed ? " revealed" : "")} data-testid="hole-cards" data-revealed={revealed ? "1" : "0"} data-locked={locked ? "1" : "0"}
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+          onContextMenu={(e) => e.preventDefault()}>
+          {me && me.hole.length === 2 ? (
+            <div className={"fan" + (state.phase === "showdown" && state.summary?.winners.some((w) => w.seat === state.youSeat) ? " win-glow" : "")} style={{ ["--peel" as any]: peel }}>
+              {me.hole.map((c, i) => (
+                <div key={i} className={"fan-card fc" + i}>
+                  <div className="fan-shadow" />
+                  <div className="fan-face"><PlayingCard card={c} w={112} bigIndex /></div>
+                  <div className="fan-back"><PlayingCard faceDown w={112} /></div>
+                </div>
+              ))}
+              {!revealed && <div className="fan-thumbhint" aria-hidden="true">👍</div>}
+            </div>
+          ) : <div className="no-cards">{me?.busted ? "You're busted!" : state.phase === "showdown" || state.phase === "waiting" ? "Waiting for the next deal…" : "Sitting this hand out"}</div>}
+          {hint && <div className="peek-hint" data-testid="peek-hint">Hold cards to peek</div>}
+        </div>
+        <div className="peek-side">
+          <button className={"lock-toggle" + (locked ? " on" : "")} data-testid="btn-lock" aria-pressed={locked}
+            onClick={() => { sfx.unlock(); setLocked((l) => { if (l) sfx.setDown(); else sfx.flick(); return !l; }); }}>
+            {locked ? "🔒 Locked Open" : "🔓 Lock Open"}
+          </button>
+          <div className="peek-caption">{revealed ? "Release to hide" : "Hold or slide up to peek"}</div>
+        </div>
       </div>
-      <button className={"peek-toggle" + (peek ? " on" : "")} data-testid="btn-peek" onClick={() => setPeek(!peek)}>{peek ? "🙈 Hide Cards" : "👀 Tap to Peek"}</button>
+
       <div className="hand-info">
         <span>Stack <b data-testid="my-stack">{me ? me.stack.toLocaleString() : "—"}</b></span>
-        <span className="hint" data-testid="hand-hint">{show && state.hint ? state.hint : state.hint ? "Hand hidden" : ""}</span>
+        <span className="hint" data-testid="hand-hint">{revealed && state.hint ? state.hint : state.hint ? "Hand hidden" : ""}</span>
         {me?.bet ? <span>In: <b>{me.bet}</b></span> : null}
       </div>
       <div className="hand-actions">
@@ -65,6 +139,8 @@ function Hand({ hello }: { hello: Hello }) {
           </div>
         )}
       </div>
+      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} />
+      {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={applyProfile} onClose={() => setEditProf(false)} />}
       {error && <div className="toast">{error}</div>}
     </div>
   );
