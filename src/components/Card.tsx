@@ -25,6 +25,9 @@ export function PlayingCard({ card, w = 60, faceDown = false, dim = false, highl
         <rect x="7" y="7" width="86" height="126" rx="6" fill="url(#pfback)" stroke="#fff3" />
         <circle cx="50" cy="70" r="19" fill="#fff" stroke="#ffd54f" strokeWidth="3" />
         <text x="50" y="77" textAnchor="middle" fontSize="18" fontWeight="900" fill="#b71c1c" fontFamily="Arial Black, Arial, sans-serif">PF</text>
+        {/* v1.1: subtle gold Q watermark on the card back */}
+        <text x="50" y="112" textAnchor="middle" fontSize="20" fontStyle="italic" fontWeight="700" fill="#ffd76a" opacity="0.55" fontFamily="Georgia, 'Times New Roman', serif">Q</text>
+        <text x="50" y="30" textAnchor="middle" fontSize="13" fill="#ffd76a" opacity="0.4" fontFamily="Georgia, serif">✦</text>
       </svg>
     );
   }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChatMsg } from "../lib/types";
-export const EMOTES = ["😎", "😂", "🔥", "💀", "Nice hand!", "Bluffing!", "All in baby!"];
+export const EMOTES = ["😎", "😂", "🔥", "💀", "🕶️", "🎩", "🇬🇧", "🇺🇸", "Nice hand!", "Bluffing!", "All in baby!", "Trust the flop."];
 export function EmoteBar({ send }: { send: (m: Record<string, unknown>) => void }) {
   return <div className="emotes">{EMOTES.map((e) => <button key={e} className="emote" onClick={() => send({ t: "chat", text: e, emote: true })}>{e}</button>)}</div>;
 }

@@ -8,6 +8,7 @@ import { Bubbles } from "../components/Bubbles";
 import { QR } from "../components/QR";
 import { FreeBadge, Logo } from "../components/Badge";
 import { BOT_STYLE } from "../lib/bots";
+import { Avatar } from "../components/Avatar";
 import { sfx } from "../audio/sfx";
 import { shareRecap } from "../lib/recap";
 import type { TableState, RoomMeta } from "../lib/types";
@@ -30,7 +31,7 @@ function Lobby({ onGo }: { onGo: (h: Hello) => void }) {
       <Logo size={40} />
       <div className="tag">No-Limit Texas Hold'em vs the <b>High Rollers</b></div>
       <FreeBadge />
-      <div className="lineup">{Object.entries(BOT_STYLE).map(([k, b]) => <div key={k} className="lineup-av" style={{ background: b.color }} title={b.tagline}>{b.avatar}</div>)}</div>
+      <div className="lineup">{Object.keys(BOT_STYLE).map((k, i) => <Avatar key={k} botKey={k} name={k} seat={i} size={52} />)}</div>
       <button className="big-btn solo" data-testid="btn-solo" onClick={() => onGo({ mode: "solo", name: nm(), bots: 5 })}>▶ Play Solo vs High Rollers</button>
       <input className="name-in" placeholder="Your nickname (optional)" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
       <div className="lobby-row">

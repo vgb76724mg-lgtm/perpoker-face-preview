@@ -3,3 +3,4 @@ dist/
 server-dist/
 verify/tmp/
 *.log
+verify/src_copies/

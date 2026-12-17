@@ -26,3 +26,11 @@ python3 verify/montage.py
 - `src/lib/qr.ts`: offline QR encoder (inline SVG, no external APIs)
 
 All code, styling, card and chip vector graphics and sounds are original.
+
+## v1.1 visual pass
+- Caricature seat medallions: public/avatars/{oldbo,kim,prichard,karen,tinfoil}.png are head crops copied from our Perp Boy art. Trump has no caricature portrait on disk, so he gets a clean original SVG fallback.
+- Subtle gold "Q" watermark on the felt, the card backs and the dealer button. Faint "PATRIOTS & HIGH ROLLERS" arc lettering.
+- Small Union Jack and Stars-and-Stripes enamel pins on the table rail.
+- A few cheeky banter lines and emotes.
+- Super faint "123 · 321" / "589" brass text and crowned-bear silhouettes in the dark background.
+- Bet chips now sit on an ellipse inside the felt, clear of the board.

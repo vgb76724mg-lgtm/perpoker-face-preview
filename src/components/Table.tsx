@@ -1,6 +1,7 @@
 import type { TableState, Banter } from "../lib/types";
 import { PlayingCard } from "./Card";
 import { Avatar } from "./Avatar";
+import { FeltDecor, RailPins } from "./Decor";
 
 const POS_WIDE = [[50, 86], [9, 64], [13, 17], [50, 4], [87, 17], [91, 64]];
 const POS_TALL = [[50, 88], [22, 68], [22, 30], [50, 8], [78, 30], [78, 68]];
@@ -27,7 +28,8 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
     <div className={"felt-wrap" + (big ? " big" : "")} data-testid="poker-table">
       <div className="felt">
         <div className="felt-inner" />
-        <div className="felt-brand">PERPOKER FACE · HIGH ROLLERS TABLE</div>
+        <FeltDecor big={big} />
+        <RailPins big={big} />
         <div className="board" data-testid="board">
           {[0, 1, 2, 3, 4].map((i) => s.board[i] ? <PlayingCard key={i + s.board[i]} card={s.board[i]} w={cw} className="deal-in" highlight={bestCards.has(s.board[i])} /> : <div key={i} className="card-slot" style={{ width: cw, height: cw * 1.4 }} />)}
         </div>
@@ -44,7 +46,12 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         const k = (i - rot + 6) % 6; const [x, y] = POS[k];
         const active = s.toAct === i; const isHero = i === heroSeat;
         const bub = banter.filter((b) => b.botKey === p.botKey && p.isBot).slice(-1)[0];
-        const bx = x + (50 - x) * 0.42, by = y + (46 - y) * 0.5;
+        // v1.1: bets sit on an ellipse inside the felt, between the seat and the board, never over the board cards.
+        const cx = 50, cy = 46; let dx = x - cx, dy = y - cy;
+        if (tall && Math.abs(dy) < 12 && Math.abs(dx) > 10) dy += dx < 0 ? 9 : -9; // nudge side seats' bets off the board row on phones
+        const rx = big ? 29 : tall ? 27 : 29, ry = big ? 23 : tall ? 25 : 24;
+        const kk = 1 / Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2 || 1);
+        const bx = cx + dx * kk, by = cy + dy * kk;
         return (
           <div key={i}>
             <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
@@ -59,7 +66,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
                   <div className="seat-name">{p.name}{!p.connected && !p.isBot ? " 📴" : ""}</div>
                   <div className="seat-stack">{p.busted ? "BUSTED" : p.stack.toLocaleString()}</div>
                 </div>
-                {s.dealer === i && <div className="puck" title="Dealer">D</div>}
+                {s.dealer === i && <div className="puck" title="Dealer"><span className="puck-q" aria-hidden="true">Q</span><span className="puck-d">D</span></div>}
                 {s.phase !== "waiting" && s.phase !== "showdown" && s.sbSeat === i && <div className="blind-tag">SB</div>}
                 {s.phase !== "waiting" && s.phase !== "showdown" && s.bbSeat === i && <div className="blind-tag bb">BB</div>}
               </div>

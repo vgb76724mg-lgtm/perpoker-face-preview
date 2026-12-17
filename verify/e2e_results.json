@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-17T21:24:59.908Z",
+  "at": "2026-12-17T21:34:37.996Z",
   "passed": 31,
   "total": 31,
   "results": [
     {
-      "n": "production server boots on free port 33723",
+      "n": "production server boots on free port 34473",
       "ok": true,
-      "d": "Perpoker Face (free play-money) listening on :33723"
+      "d": "Perpoker Face (free play-money) listening on :34473"
     },
     {
       "n": "/healthz reports realMoney:false",
@@ -56,7 +56,7 @@
     {
       "n": "/play: reached showdown/hand result 3 times",
       "ok": true,
-      "d": "🏆 Kim wins 3,075 — Flush, Ace High | 🏆 Gavin wins 280 — Flush, Jack High | 🏆 Kim wins 1,240 — Pair of Nines"
+      "d": "🏆 Trump wins 185 — Two Pair, Tens and Fours | 🏆 Trump wins 320 — Pair of Tens | 🏆 Gavin wins 1,220 — Three of a Kind, Eights"
     },
     {
       "n": "/play: mid-hand screenshot captured",
@@ -81,7 +81,7 @@
     {
       "n": "/tv shows 4-letter room code",
       "ok": true,
-      "d": "XLBR"
+      "d": "JRNS"
     },
     {
       "n": "/tv shows 'Scan on your phone to get your private cards!'",
@@ -89,9 +89,9 @@
       "d": ""
     },
     {
-      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=XLBR",
+      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=JRNS",
       "ok": true,
-      "d": "http://localhost:33723/hand?room=XLBR"
+      "d": "http://localhost:34473/hand?room=JRNS"
     },
     {
       "n": "TV QR is big (>= 220px)",
@@ -116,7 +116,7 @@
     {
       "n": "phone receives its 2 private hole cards",
       "ok": true,
-      "d": "4h Ks"
+      "d": "Td Th"
     },
     {
       "n": "TV hides ALL hole cards before showdown (0 face-up, backs shown)",
@@ -126,12 +126,12 @@
     {
       "n": "phone CALL updates TV live",
       "ok": true,
-      "d": "ALL-IN! 980"
+      "d": "CALL 20"
     },
     {
       "n": "phone RAISE updates TV live",
       "ok": true,
-      "d": "RAISE 40"
+      "d": "BET 20"
     },
     {
       "n": "phone FOLD updates TV live",
@@ -144,9 +144,9 @@
       "d": ""
     },
     {
-      "n": "WS privacy audit: 28 TV state frames, 0 hole cards before showdown",
+      "n": "WS privacy audit: 23 TV state frames, 0 hole cards before showdown",
       "ok": true,
-      "d": "leaks=0 showdownFrames=1"
+      "d": "leaks=0 showdownFrames=0"
     },
     {
       "n": "/tv zero console/page errors",
