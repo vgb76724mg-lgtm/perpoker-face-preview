@@ -23,4 +23,4 @@ server.on("upgrade", (req, socket, head) => {
   wss.handleUpgrade(req, socket, head, (ws) => attach(ws));
 });
 const port = Number(process.env.PORT || 3456);
-server.listen(port, () => console.log("Perpoker Face (free play-money) listening on :" + port));
+server.listen(port, "0.0.0.0", () => console.log("Perpoker Face (free play-money) listening on :" + port));
