@@ -74,7 +74,7 @@ function Game({ hello }: { hello: Hello }) {
           <div className="status-row">
             <span className="hint" data-testid="hand-hint">{state.hint ? "🃏 " + state.hint : ""}</span>
             <span className="status">{statusText(state)}</span>
-            {me?.busted && <button className="big-btn small" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>Free Rebuy (1,000)</button>}
+            {me?.busted && <button className="big-btn small" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>Free Rebuy ({state.startingStack.toLocaleString()})</button>}
             {room.isHost && (state.phase === "waiting" || (state.phase === "showdown" && !room.autoDeal)) && <button className="big-btn small" data-testid="btn-deal" onClick={() => send({ t: "start" })}>Deal Hand</button>}
             {room.isHost && room.freeSeats > 0 && state.phase !== "preflop" && room.mode !== "solo" && <button className="big-btn small ghost" onClick={() => send({ t: "fillBots", count: 5 })}>+ Fill Bots</button>}
             {state.phase === "showdown" && <button className="big-btn small ghost" data-testid="btn-recap" onClick={async () => { setToast(await shareRecap(state)); setTimeout(() => setToast(null), 2500); }}>Share Hand Recap</button>}
@@ -106,10 +106,12 @@ export function statusText(s: TableState): string {
 }
 
 export function HostTools({ s, room, send }: { s: TableState; room: RoomMeta; send: (m: Record<string, unknown>) => void }) {
-  const blinds = [10, 20, 50, 100];
+  const blinds = [10, 20, 25, 50, 100];
+  const stacks = [1000, 5000, 10000];
   return (
     <div className="host-tools">
       <h4>🎛️ Host dials</h4>
+      <div className="row" data-testid="stack-presets">Starting Acid Chips: {stacks.map((v) => <button key={v} className={"preset" + (s.startingStack === v ? " on" : "")} data-testid={"stack-" + v} onClick={() => send({ t: "settings", startingStack: v })}>{v.toLocaleString()}</button>)}</div>
       <label className="row"><input type="checkbox" checked={room.autoDeal} onChange={(e) => send({ t: "autoDeal", on: e.target.checked })} /> Auto-deal next hand</label>
       <label className="row"><input type="checkbox" checked={s.escalate} onChange={(e) => send({ t: "settings", escalate: e.target.checked })} /> Blind escalation (double every 8 hands)</label>
       <div className="row">Big blind: {blinds.map((b) => <button key={b} className={"preset" + (s.bigBlind === b ? " on" : "")} onClick={() => send({ t: "settings", bigBlind: b })}>{b / 2}/{b}</button>)}</div>

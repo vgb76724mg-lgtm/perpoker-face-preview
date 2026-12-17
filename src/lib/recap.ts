@@ -5,8 +5,8 @@ export function recapText(s: TableState): string {
   const lines = ["🃏 Perpoker Face — Hand #" + sm.handNo];
   if (sm.board.length) lines.push("Board: " + sm.board.map(pretty).join(" "));
   for (const r of sm.revealed) lines.push(r.name + ": " + r.hole.map(pretty).join(" ") + " — " + r.handName);
-  for (const w of sm.winners) lines.push("🏆 " + w.name + " won " + w.amount.toLocaleString() + " play chips" + (w.handName ? " with " + w.handName : ""));
-  lines.push("Free play-money Texas Hold'em vs the High Rollers (no real money): " + location.origin + "/play");
+  for (const w of sm.winners) lines.push("🏆 " + w.name + " won " + w.amount.toLocaleString() + " Acid Chips" + (w.handName ? " with " + w.handName : ""));
+  lines.push("Free play-money Acid Chips Texas Hold'em vs the High Rollers (no real money): " + location.origin + "/play");
   return lines.join("\n");
 }
 function pretty(c: string) { return (c[0] === "T" ? "10" : c[0]) + ({ s: "♠", h: "♥", d: "♦", c: "♣" } as Record<string, string>)[c[1]]; }

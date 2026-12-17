@@ -1,7 +1,7 @@
 // Perpoker Face — rooms, sockets, bot scheduling. FREE PLAY-MONEY ONLY.
 import type { WebSocket } from "ws";
 import { randomInt, randomUUID } from "node:crypto";
-import { PokerTable, newPlayer, MAX_SEATS, STARTING_STACK, ActionType } from "./poker/engine.js";
+import { PokerTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType } from "./poker/engine.js";
 import { decide, HIGH_ROLLERS, PERSONALITY, pickLine, Personality } from "./poker/bots.js";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -28,7 +28,7 @@ class Room {
     for (const pers of HIGH_ROLLERS) {
       if (added >= count) break;
       if (this.table.players().some((p) => p.botKey === pers.key)) continue;
-      const seat = this.table.addPlayer(newPlayer({ id: "bot-" + pers.key, name: pers.name, isBot: true, botKey: pers.key, avatar: pers.avatar }));
+      const seat = this.table.addPlayer(newPlayer({ id: "bot-" + pers.key, name: pers.name, isBot: true, botKey: pers.key, avatar: pers.avatar, stack: this.table.startingStack }));
       if (seat < 0) break; added++;
     }
     return added;
@@ -37,10 +37,10 @@ class Room {
   seatHuman(c: Client): number {
     const existing = c.playerId ? this.table.seatOf(c.playerId) : -1;
     if (existing >= 0) { const p = this.table.seats[existing]!; p.connected = true; p.sittingOut = false; p.leaving = false; p.name = c.name; return existing; }
-    let seat = this.table.addPlayer(newPlayer({ id: c.playerId!, name: c.name }));
+    let seat = this.table.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: this.table.startingStack }));
     if (seat < 0) { // bump a bot that isn't in the current hand to make room for a human mate
       const botSeat = this.table.seats.findIndex((p) => p?.isBot && !(this.table.inProgress() && p.inHand && !p.folded));
-      if (botSeat >= 0) { this.table.removePlayer(botSeat); if (!this.table.seats[botSeat]) seat = this.table.addPlayer(newPlayer({ id: c.playerId!, name: c.name }), botSeat); }
+      if (botSeat >= 0) { this.table.removePlayer(botSeat); if (!this.table.seats[botSeat]) seat = this.table.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: this.table.startingStack }), botSeat); }
     }
     return seat;
   }
@@ -142,15 +142,22 @@ class Room {
       case "settings": if (!this.isHostAction(c)) return;
         if (!t.inProgress() && Number.isInteger(m.bigBlind) && m.bigBlind >= 2 && m.bigBlind <= 200) { t.bigBlind = m.bigBlind; t.smallBlind = Math.max(1, Math.floor(m.bigBlind / 2)); }
         if (typeof m.escalate === "boolean") t.escalate = m.escalate;
+        if (Number.isInteger(m.startingStack) && STACK_PRESETS[m.startingStack]) {
+          t.startingStack = m.startingStack;
+          const b = STACK_PRESETS[m.startingStack]; t.smallBlind = b.sb; t.bigBlind = b.bb;
+          if (!t.inProgress()) { for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; } }
+          this.sendAll({ t: "chat", from: "Dealer", text: "Starting stack set to " + t.startingStack.toLocaleString() + " Acid Chips (blinds " + t.smallBlind + "/" + t.bigBlind + ")" + (t.inProgress() ? " — applies from the next new game." : "."), at: Date.now() });
+        }
         this.broadcast(); return;
       case "newGame": if (!this.isHostAction(c)) return;
         if (this.dealTimer) clearTimeout(this.dealTimer);
         if (t.inProgress()) { t.phase = "waiting"; for (const p of t.players()) { p.stack += p.committed; p.committed = 0; p.bet = 0; } }
-        for (const p of t.players()) { p.stack = STARTING_STACK; p.busted = false; p.inHand = false; p.hole = []; p.lastAction = null; p.folded = false; p.allIn = false; }
-        t.board = []; t.phase = "waiting"; t.toAct = -1; t.handNo = 0; t.smallBlind = 10; t.bigBlind = 20; t.lastSummary = null; this.handSeen = 0;
-        this.sendAll({ t: "chat", from: "Dealer", text: "New game! Everyone back to " + STARTING_STACK + " free play chips.", at: Date.now() });
+        const base = STACK_PRESETS[t.startingStack];
+        for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; p.inHand = false; p.hole = []; p.lastAction = null; p.folded = false; p.allIn = false; }
+        t.board = []; t.phase = "waiting"; t.toAct = -1; t.handNo = 0; t.smallBlind = base ? base.sb : 25; t.bigBlind = base ? base.bb : 50; t.lastSummary = null; this.handSeen = 0;
+        this.sendAll({ t: "chat", from: "Dealer", text: "New game! Everyone back to " + t.startingStack.toLocaleString() + " free play-money Acid Chips.", at: Date.now() });
         this.broadcast(); if (this.autoDeal) this.scheduleDeal(1500); return;
-      case "rebuy": if (seat >= 0 && t.rebuy(seat)) { this.sendAll({ t: "chat", from: "Dealer", text: t.seats[seat]!.name + " grabbed a free rebuy (" + STARTING_STACK + " play chips).", at: Date.now() }); if (this.autoDeal && !t.inProgress()) this.scheduleDeal(1500); this.broadcast(); } return;
+      case "rebuy": if (seat >= 0 && t.rebuy(seat)) { this.sendAll({ t: "chat", from: "Dealer", text: t.seats[seat]!.name + " grabbed a free rebuy (" + t.startingStack.toLocaleString() + " Acid Chips).", at: Date.now() }); if (this.autoDeal && !t.inProgress()) this.scheduleDeal(1500); this.broadcast(); } return;
       case "chat": {
         const text = String(m.text || "").slice(0, 120).trim(); if (!text) return;
         const msg = { t: "chat", from: c.role === "tv" ? "TV" : c.name, text, at: Date.now(), emote: !!m.emote };

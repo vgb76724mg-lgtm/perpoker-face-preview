@@ -16,7 +16,7 @@ export interface Summary {
 export interface TableState {
   phase: "waiting" | "preflop" | "flop" | "turn" | "river" | "showdown"; handNo: number; board: Card[]; pot: number;
   dealer: number; sbSeat: number; bbSeat: number; toAct: number; turnStartedAt: number;
-  smallBlind: number; bigBlind: number; escalate: boolean; currentBet: number;
+  smallBlind: number; bigBlind: number; escalate: boolean; currentBet: number; startingStack: number;
   seats: (SeatView | null)[]; youSeat: number; legal: Legal | null; hint: string; summary: Summary | null;
 }
 export interface RoomMeta { code: string; mode: "solo" | "online" | "tv"; autoDeal: boolean; isHost: boolean; role: "player" | "tv" | "spectator"; playerId: string | null; humans: number; bots: number; freeSeats: number }

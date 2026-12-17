@@ -60,7 +60,7 @@ function Hand({ hello }: { hello: Hello }) {
         {myTurn ? <ActionBar legal={state.legal!} send={send} big /> : (
           <div className="hand-wait">
             <div className="status" data-testid="hand-status">{statusText(state)}</div>
-            {me?.busted && <button className="big-btn" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>Free Rebuy (1,000 play chips)</button>}
+            {me?.busted && <button className="big-btn" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>Free Rebuy ({state.startingStack.toLocaleString()} Acid Chips)</button>}
             <EmoteBar send={send} />
           </div>
         )}

@@ -6,7 +6,9 @@ import { Card, evaluate, freshDeck, handHint, HandResult } from "./evaluator.js"
 export type Phase = "waiting" | "preflop" | "flop" | "turn" | "river" | "showdown";
 export type ActionType = "fold" | "check" | "call" | "raise" | "allin";
 export const MAX_SEATS = 6;
-export const STARTING_STACK = 1000;
+// v1.2: Acid Chips (free play-money). Default 5,000 = 100 big blinds at 25/50. Host presets: 1,000 (10/20), 5,000 (25/50), 10,000 (50/100).
+export const STARTING_STACK = 5000;
+export const STACK_PRESETS: Record<number, { sb: number; bb: number }> = { 1000: { sb: 10, bb: 20 }, 5000: { sb: 25, bb: 50 }, 10000: { sb: 50, bb: 100 } };
 
 export interface Player {
   id: string; name: string; isBot: boolean; botKey?: string; avatar?: string;
@@ -60,7 +62,8 @@ export function newPlayer(p: { id: string; name: string; isBot?: boolean; botKey
 
 export class PokerTable {
   seats: (Player | null)[] = Array(MAX_SEATS).fill(null);
-  smallBlind = 10; bigBlind = 20; escalate = false; escalateEvery = 8;
+  smallBlind = 25; bigBlind = 50; escalate = false;
+  startingStack = STARTING_STACK; escalateEvery = 8;
   phase: Phase = "waiting";
   dealer = -1; sbSeat = -1; bbSeat = -1; toAct = -1;
   deck: Card[] = []; board: Card[] = [];
@@ -270,7 +273,7 @@ export class PokerTable {
   rebuy(seat: number): boolean {
     const p = this.seats[seat];
     if (!p || p.stack > 0 || (this.inProgress() && p.inHand)) return false;
-    p.stack = STARTING_STACK; p.busted = false; p.sittingOut = false; p.rebuys++;
+    p.stack = this.startingStack; p.busted = false; p.sittingOut = false; p.rebuys++;
     return true;
   }
 
@@ -294,7 +297,7 @@ export class PokerTable {
     return {
       phase: this.phase, handNo: this.handNo, board: [...this.board], pot: this.pot(),
       dealer: this.dealer, sbSeat: this.sbSeat, bbSeat: this.bbSeat, toAct: this.toAct, turnStartedAt: this.turnStartedAt,
-      smallBlind: this.smallBlind, bigBlind: this.bigBlind, escalate: this.escalate, currentBet: this.currentBet,
+      smallBlind: this.smallBlind, bigBlind: this.bigBlind, escalate: this.escalate, currentBet: this.currentBet, startingStack: this.startingStack,
       seats, youSeat: viewerSeat,
       legal: me && this.toAct === viewerSeat ? this.legal(viewerSeat) : null,
       hint: me && me.hole.length === 2 ? handHint(me.hole, this.board) : "",

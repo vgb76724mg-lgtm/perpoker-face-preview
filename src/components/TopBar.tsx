@@ -34,7 +34,7 @@ export function SettingsDrawer({ onClose, extra }: { onClose: () => void; extra?
         <label className="row dial">Cooldown per line: <b>{v.cooldownSec}s</b><input type="range" min={2} max={30} value={v.cooldownSec} onChange={(e) => voiceSlots.setCooldown(Number(e.target.value))} /></label>
         <label className="row dial">Max lines per hand: <b>{v.maxPerHand}</b><input type="range" min={0} max={6} value={v.maxPerHand} onChange={(e) => voiceSlots.setMaxPerHand(Number(e.target.value))} /></label>
         <FreeBadge />
-        <p className="muted small">Perpoker Face uses free play-money chips only. There is no real money, no deposits and no cash-outs. Chips have no value.</p>
+        <p className="muted small">Perpoker Face is part of Arcades on Acid and uses free play-money Acid Chips only. There is no real money, no deposits and no cash-outs. Chips have no value.</p>
       </div>
     </div>
   );

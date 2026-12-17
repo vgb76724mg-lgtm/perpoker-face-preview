@@ -57,6 +57,7 @@ check("side pots conserve chips", pots.reduce((s, p) => s + p.amount, 0) === 950
 function makeTable(stacks: number[], names = ["Alice", "Bob", "Cara", "Dan", "Eve", "Finn"]) {
   const t = new PokerTable();
   stacks.forEach((s, i) => t.addPlayer(newPlayer({ id: "p" + i, name: names[i], stack: s }), i));
+  t.smallBlind = 10; t.bigBlind = 20; // scripted rule tests use 10/20 blinds
   return t;
 }
 /** Force hole cards + board for a hand that's already started. */
@@ -167,7 +168,7 @@ function fuzz(hands: number, useBots: boolean, label: string) {
   let expected = t.totalChips(); let bad = 0; let actions = 0; let played = 0; let showdowns = 0; let sidePotHands = 0; let rebuys = 0;
   const okNum = (p: Player) => Number.isInteger(p.stack) && p.stack >= 0 && Number.isInteger(p.committed) && p.committed >= 0;
   for (let h = 0; h < hands; h++) {
-    for (const [i, p] of t.seats.entries()) if (p && p.stack === 0) { t.rebuy(i); rebuys++; expected += 1000; }
+    for (const [i, p] of t.seats.entries()) if (p && p.stack === 0) { t.rebuy(i); rebuys++; expected += t.startingStack; }
     if (!t.startHand()) break;
     played++;
     let guard = 0;
@@ -196,6 +197,22 @@ function fuzz(hands: number, useBots: boolean, label: string) {
 }
 fuzz(50, true, "BOT FUZZ (6 High Rollers)");
 for (let i = 0; i < 4; i++) fuzz(500, false, "RANDOM FUZZ #" + (i + 1));
+
+
+
+// ---------- 11. v1.2: default 5,000 Acid Chips at 25/50, host stack presets, rebuy uses table stack ----------
+{
+  const t = new PokerTable();
+  check("v1.2 default starting stack is 5,000 with blinds 25/50", t.startingStack === 5000 && t.smallBlind === 25 && t.bigBlind === 50, t.startingStack + " " + t.smallBlind + "/" + t.bigBlind);
+  const { STACK_PRESETS } = await import("./engine.js");
+  check("v1.2 stack presets 1,000→10/20, 5,000→25/50, 10,000→50/100", JSON.stringify(STACK_PRESETS) === JSON.stringify({ 1000: { sb: 10, bb: 20 }, 5000: { sb: 25, bb: 50 }, 10000: { sb: 50, bb: 100 } }), JSON.stringify(STACK_PRESETS));
+  t.addPlayer(newPlayer({ id: "a", name: "A", stack: 0 }), 0);
+  t.startingStack = 10000; t.rebuy(0);
+  check("v1.2 rebuy restores the table's starting stack (10,000)", t.seats[0]!.stack === 10000, String(t.seats[0]!.stack));
+  check("v1.2 view exposes startingStack", t.view(null).startingStack === 10000);
+  const d = new PokerTable(); d.addPlayer(newPlayer({ id: "x", name: "X" }), 0);
+  check("v1.2 new player with no stack gets 5,000", d.seats[0]!.stack === 5000, String(d.seats[0]!.stack));
+}
 
 console.log("\n==== " + pass + " passed, " + fail + " failed ====");
 if (fail) { console.log(fails.join("\n")); process.exit(1); }

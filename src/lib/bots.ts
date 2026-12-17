@@ -2,7 +2,7 @@
 export const BOT_STYLE: Record<string, { color: string; tagline: string; avatar: string }> = {
   oldbo: { color: "#8d6e63", tagline: "Loose & unpredictable", avatar: "👴" },
   kim: { color: "#c62828", tagline: "Aggressive raiser", avatar: "🚀" },
-  trump: { color: "#f57c00", tagline: "HUGE over-bettor", avatar: "🍊" },
+  macron: { color: "#1565c0", tagline: "Charming & balanced", avatar: "🐟" },
   prichard: { color: "#5e35b1", tagline: "Smooth bluffer", avatar: "🎩" },
   karen: { color: "#ad1457", tagline: "Tight complainer", avatar: "💁‍♀️" },
   tinfoil: { color: "#546e7a", tagline: "Chaotic wildcard", avatar: "🛸" },

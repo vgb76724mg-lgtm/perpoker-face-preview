@@ -34,6 +34,7 @@ export default function TvApp() {
           <button className="big-btn" data-testid="tv-start" onClick={() => host({ t: "start" })} disabled={state.phase !== "waiting" && state.phase !== "showdown"}>▶ Start Hand</button>
           <button className="big-btn ghost" data-testid="tv-fill" onClick={() => host({ t: "fillBots", count: 5 })} disabled={room.freeSeats === 0}>🤖 Fill Empty Seats with Bots</button>
           <button className="big-btn ghost" data-testid="tv-new" onClick={() => host({ t: "newGame" })}>🔄 New Game</button>
+          <div className="row tv-stacks" data-testid="tv-stack-presets"><span>Acid Chips:</span>{[1000, 5000, 10000].map((v) => <button key={v} className={"preset" + (state.startingStack === v ? " on" : "")} data-testid={"tv-stack-" + v} onClick={() => host({ t: "settings", startingStack: v })}>{v.toLocaleString()}</button>)}</div>
           <label className="row"><input type="checkbox" checked={room.autoDeal} onChange={(e) => host({ t: "autoDeal", on: e.target.checked })} /> Auto-deal</label>
           <div className="muted">{humans} on phones · {room.bots} High Rollers · {room.freeSeats} free seats</div>
         </div>

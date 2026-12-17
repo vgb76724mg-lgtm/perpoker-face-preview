@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-17T21:34:37.996Z",
+  "at": "2026-12-17T21:40:35.828Z",
   "passed": 31,
   "total": 31,
   "results": [
     {
-      "n": "production server boots on free port 34473",
+      "n": "production server boots on free port 34123",
       "ok": true,
-      "d": "Perpoker Face (free play-money) listening on :34473"
+      "d": "Perpoker Face (free play-money) listening on :34123"
     },
     {
       "n": "/healthz reports realMoney:false",
@@ -49,14 +49,14 @@
       "d": "4"
     },
     {
-      "n": "/play: human acted (check/call/raise) 14 times incl. a raise",
+      "n": "/play: human acted (check/call/raise) 13 times incl. a raise",
       "ok": true,
-      "d": "actions=14"
+      "d": "actions=13"
     },
     {
       "n": "/play: reached showdown/hand result 3 times",
       "ok": true,
-      "d": "🏆 Trump wins 185 — Two Pair, Tens and Fours | 🏆 Trump wins 320 — Pair of Tens | 🏆 Gavin wins 1,220 — Three of a Kind, Eights"
+      "d": "🏆 Gavin wins 451 — Two Pair, Kings and Tens | 🏆 Prichard wins 5,850 — Pair of Kings | 🏆 Macron wins 2,300 — Pair of Fours"
     },
     {
       "n": "/play: mid-hand screenshot captured",
@@ -81,7 +81,7 @@
     {
       "n": "/tv shows 4-letter room code",
       "ok": true,
-      "d": "JRNS"
+      "d": "GUFM"
     },
     {
       "n": "/tv shows 'Scan on your phone to get your private cards!'",
@@ -89,9 +89,9 @@
       "d": ""
     },
     {
-      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=JRNS",
+      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=GUFM",
       "ok": true,
-      "d": "http://localhost:34473/hand?room=JRNS"
+      "d": "http://localhost:34123/hand?room=GUFM"
     },
     {
       "n": "TV QR is big (>= 220px)",
@@ -116,7 +116,7 @@
     {
       "n": "phone receives its 2 private hole cards",
       "ok": true,
-      "d": "Td Th"
+      "d": "9h 9s"
     },
     {
       "n": "TV hides ALL hole cards before showdown (0 face-up, backs shown)",
@@ -126,12 +126,12 @@
     {
       "n": "phone CALL updates TV live",
       "ok": true,
-      "d": "CALL 20"
+      "d": "CALL 50"
     },
     {
       "n": "phone RAISE updates TV live",
       "ok": true,
-      "d": "BET 20"
+      "d": "RAISE 400"
     },
     {
       "n": "phone FOLD updates TV live",
@@ -144,9 +144,9 @@
       "d": ""
     },
     {
-      "n": "WS privacy audit: 23 TV state frames, 0 hole cards before showdown",
+      "n": "WS privacy audit: 17 TV state frames, 0 hole cards before showdown",
       "ok": true,
-      "d": "leaks=0 showdownFrames=0"
+      "d": "leaks=0 showdownFrames=1"
     },
     {
       "n": "/tv zero console/page errors",

@@ -7,14 +7,14 @@ import { sfx } from "./sfx";
 export const SLOTS = ["onAllIn", "onBigRaise", "onBluffWin", "onBadBeat", "onRoyalOrMonster", "onBustOut"] as const;
 export type Slot = typeof SLOTS[number];
 export const SLOT_LABEL: Record<Slot, string> = { onAllIn: "All-in", onBigRaise: "Big raise", onBluffWin: "Bluff win", onBadBeat: "Bad beat", onRoyalOrMonster: "Royal / monster hand", onBustOut: "Bust out" };
-export const CHARACTERS = ["oldbo", "kim", "trump", "prichard", "karen", "tinfoil", "human"] as const;
-export const CHARACTER_LABEL: Record<string, string> = { oldbo: "Old Bo", kim: "Kim", trump: "Trump", prichard: "Prichard", karen: "Karen", tinfoil: "Tinfoil Guy", human: "Human players" };
+export const CHARACTERS = ["oldbo", "kim", "macron", "prichard", "karen", "tinfoil", "human"] as const;
+export const CHARACTER_LABEL: Record<string, string> = { oldbo: "Old Bo", kim: "Kim", macron: "Macron", prichard: "Prichard", karen: "Karen", tinfoil: "Tinfoil Guy", human: "Human players" };
 const KIND_TO_SLOT: Record<string, Slot> = { allin: "onAllIn", bigRaise: "onBigRaise", bluffWin: "onBluffWin", badBeat: "onBadBeat", monster: "onRoyalOrMonster", bustOut: "onBustOut" };
 
 const LINES: Record<string, Partial<Record<Slot, string[]>>> = {
   oldbo: { onAllIn: ["No joke, folks — all in!"], onBigRaise: ["Big raise. Huge. I mean it, man."], onBluffWin: ["I had nothing! Nothing!"], onBadBeat: ["C'mon, man! That river!"], onRoyalOrMonster: ["Look at THAT hand, Jack!"], onBustOut: ["Time for my nap."] },
   kim: { onAllIn: ["Missile launch: ALL IN!"], onBigRaise: ["A glorious, enormous raise!"], onBluffWin: ["Bluff successful. Medal for me."], onBadBeat: ["This dealer will be dealt with."], onRoyalOrMonster: ["Supreme hand of the Supreme Leader!"], onBustOut: ["Retreating to my bunker."] },
-  trump: { onAllIn: ["The biggest all-in, maybe ever!"], onBigRaise: ["HUGE raise. Bigly."], onBluffWin: ["Total bluff. Very smart. Very stable."], onBadBeat: ["Rigged river! Sad!"], onRoyalOrMonster: ["Perfect hand. A beautiful hand."], onBustOut: ["I'll be back — bigger than ever."] },
+  macron: { onAllIn: ["En marche — all in!"], onBigRaise: ["C'est magnifique, a very big raise!"], onBluffWin: ["A charming little bluff, non?"], onBadBeat: ["Oh là là, the river!"], onRoyalOrMonster: ["Magnifique! A masterpiece of a hand!"], onBustOut: ["Back to the fish market…"] },
   prichard: { onAllIn: ["All in, old boy. Toodle-oo."], onBigRaise: ["Shall we raise the stakes, darling?"], onBluffWin: ["Seven-deuce. Jolly good."], onBadBeat: ["How utterly vulgar."], onRoyalOrMonster: ["Rather a strong hand, what?"], onBustOut: ["Fetch the Bentley."] },
   karen: { onAllIn: ["ALL IN and I'm recording this!"], onBigRaise: ["Raise. Get me the manager."], onBluffWin: ["I deserved that pot."], onBadBeat: ["FASCIST river!"], onRoyalOrMonster: ["Finally some respect!"], onBustOut: ["One star. Never again."] },
   tinfoil: { onAllIn: ["All in! They can't trace it!"], onBigRaise: ["The aliens said raise!"], onBluffWin: ["Bluffed the matrix!"], onBadBeat: ["That card was planted!"], onRoyalOrMonster: ["It's all connected — royal flush!"], onBustOut: ["Going off-grid…"] },

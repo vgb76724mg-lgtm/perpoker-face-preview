@@ -34,3 +34,8 @@ All code, styling, card and chip vector graphics and sounds are original.
 - A few cheeky banter lines and emotes.
 - Super faint "123 · 321" / "589" brass text and crowned-bear silhouettes in the dark background.
 - Bet chips now sit on an ellipse inside the felt, clear of the board.
+
+## v1.2
+- Trump's seat is now Macron (caricature head crop from cast_mackerel.png), with original French-satire banter.
+- Chips are called Acid Chips (free play-money).
+- Default starting stack is 5,000 at blinds 25/50. Host controls on /play (settings drawer) and /tv offer 1,000 / 5,000 / 10,000, which set blinds to 10/20, 25/50 or 50/100. The choice applies straight away between hands, or from the next New Game if a hand is in progress. Rebuys use the table's starting stack.
