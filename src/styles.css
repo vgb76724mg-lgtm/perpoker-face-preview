@@ -115,12 +115,17 @@ button{font:inherit;cursor:pointer}a{color:#ffd54f}
 .hand-info{display:flex;gap:12px;align-items:center;font-size:15px}.hand-info b{color:#ffd54f}
 .hand-actions{width:100%}.hand-wait{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:120px;justify-content:center}
 @media (max-width:600px){
-  .topbar{padding:6px 8px;gap:6px}.topbar .logo{font-size:17px!important}.vol{width:50px}.ibtn{min-width:34px;height:34px;font-size:16px}
-  .felt-wrap{aspect-ratio:.78/1;width:min(100%,calc((100dvh - 250px) * .78))}
-  .felt{inset:10% 8% 12% 8%;border-radius:48%/50%;border-width:10px}
-  .seat-name{font-size:11px}.seat-stack{font-size:11px}.seat-body{padding:2px 8px 2px 2px}
-  .board{gap:3px}
-  .bubble{max-width:140px;font-size:11px}
+  .topbar{padding:5px 8px;gap:5px}.topbar .logo{font-size:16px!important}.vol{width:46px}.ibtn{min-width:32px;height:32px;font-size:15px}
+  .play-main{padding:2px 4px}
+  .felt-wrap{aspect-ratio:.72/1;width:min(100%,calc((100dvh - 208px) * .72));max-height:100%}
+  .felt{inset:12% 11% 14% 11%;border-radius:46%/50%;border-width:10px}
+  .pot{top:15%;padding:3px 10px;font-size:12px}
+  .board{top:53%;gap:3px}
+  .result-banner{top:72%;font-size:11px;padding:4px 10px}
+  .seat-name{font-size:11px;max-width:66px;overflow:hidden;text-overflow:ellipsis}.seat-stack{font-size:11px}.seat-body{padding:2px 7px 2px 2px;gap:4px}
+  .puck{right:-9px;top:-7px;width:20px;height:20px;font-size:11px}
+  .blind-tag{left:-6px;bottom:-6px;font-size:9px;padding:1px 4px}
+  .bubble{max-width:136px;font-size:11px}
 }
 .tv-main .bubbles{top:64px}
 
@@ -133,15 +138,15 @@ button{font:inherit;cursor:pointer}a{color:#ffd54f}
 .felt-decor{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 .board,.pot,.result-banner{z-index:1}
 .rail-pin{position:absolute;z-index:3;filter:drop-shadow(0 2px 2px #000a);pointer-events:none}
-.rail-pin.pin-left{left:9%;top:84%;transform:rotate(-14deg)}
-.rail-pin.pin-right{right:9%;top:84%;transform:rotate(12deg)}
-.felt-wrap.big .rail-pin.pin-left{left:8%}.felt-wrap.big .rail-pin.pin-right{right:8%}
+.rail-pin.pin-left{left:-6px;top:43%;transform:translateY(-50%) rotate(-10deg)}
+.rail-pin.pin-right{right:-6px;top:43%;transform:translateY(-50%) rotate(10deg)}
+.felt-wrap.big .rail-pin.pin-left{left:-8px;top:44%}.felt-wrap.big .rail-pin.pin-right{right:-8px;top:44%}
 .puck{overflow:visible}
 .puck-q{position:absolute;inset:0;display:grid;place-items:center;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:22px;color:#c9a227;opacity:.38}
 .puck-d{position:relative;z-index:1}
 .felt-wrap.big .puck-q{font-size:30px}
 .bet{z-index:1}
-@media (max-width:600px){.rail-pin.pin-left{left:14%;top:80%}.rail-pin.pin-right{right:14%;top:80%}}
+@media (max-width:600px){.rail-pin.pin-left{left:-7px;top:49%;transform:translateY(-50%) rotate(-10deg) scale(.86)}.rail-pin.pin-right{right:-7px;top:49%;transform:translateY(-50%) rotate(10deg) scale(.86)}}
 
 /* v1.1 Easter egg: super faint brass "123 · 321" plaque + original crowned-bear silhouette in the dark lounge background */
 body{position:relative}
@@ -264,3 +269,30 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 .hand .bid-ticker{margin:-2px 0}
 /* v1.4 Game Speed dial */
 .speed-dial .preset{min-width:78px}
+
+/* v1.4b ⚡ Fuse Board Shortcuts */
+.fuse-board{background:#ffffff0d;border:1px solid #ffd54f44;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.fuse-board.compact{padding:8px;gap:6px;font-size:13px}
+.fuse-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:900;color:#ffe082;font-size:14px}
+.fuse-reset{font-size:12px!important;padding:4px 9px!important;background:#ffffff18!important}
+.fuse-spread{flex-wrap:wrap;gap:6px}.fuse-spread .preset{white-space:nowrap}
+.fuse-dials{display:flex;flex-direction:column;gap:6px}
+.fuse-dial{justify-content:space-between;gap:8px;font-size:13px}
+.fuse-dial input[type="range"]{width:128px;accent-color:#ffd54f}
+.fuse-board.compact .fuse-dial input[type="range"]{width:105px}
+.fuse-switches{display:flex;flex-wrap:wrap;gap:10px;padding-top:2px}
+.fuse-sw{display:flex;align-items:center;gap:6px;background:#00000044;border:1px solid #ffffff26;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700;cursor:pointer}
+.fuse-sw input{accent-color:#ffd54f}
+.tv-fuse-dials{background:#ffffff0a;border:1px solid #ffd54f33;border-radius:12px;padding:6px 8px}
+.tv-fuse-dials summary{cursor:pointer;font-weight:800;color:#ffe082;font-size:14px}
+.tv-fuse-dials .fuse-board{margin-top:8px}
+
+/* v1.4b: Slightly larger, bolder gold-rimmed hero ("You") pill */
+.seat.hero .seat-body{border:2.5px solid #ffd54f;box-shadow:0 0 12px #ffd54f55;padding:4px 16px 4px 4px;background:#000000dc}
+.seat.hero .seat-name{font-size:15px;font-weight:900;max-width:none}
+.seat.hero .seat-stack{font-size:16px;color:#ffe082}
+@media (max-width:600px){
+  .seat.hero .seat-body{padding:3px 12px 3px 3px;gap:6px}
+  .seat.hero .seat-name{font-size:13px;max-width:100px}
+  .seat.hero .seat-stack{font-size:14px}
+}

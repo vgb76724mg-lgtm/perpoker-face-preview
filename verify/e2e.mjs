@@ -407,6 +407,163 @@ try {
     check("v1.4 /tv + /hand zero console/page errors", tvErr.length === 0 && hdErr.length === 0, [...tvErr, ...hdErr].join(" ; "));
     await tc.close(); await hc.close();
   }
+
+  // ---------------- v1.4b Space, Pace & Fuse Board Shortcuts ----------------
+  {
+    const SHOTS = new URL("./shots/", import.meta.url).pathname;
+    // 1. 390x844 portrait mobile /play: space, zero overlaps, Fuse Board Shortcuts
+    const mCtx = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    const mp = await mCtx.newPage();
+    const mErr = [];
+    mp.on("pageerror", (e) => mErr.push(String(e)));
+    mp.on("console", (m) => { if (m.type() === "error") mErr.push(m.text()); });
+    await mp.goto(BASE + "/play");
+    await mp.click('[data-testid="btn-solo"]');
+    await mp.waitForSelector('[data-testid="poker-table"]', { timeout: 15000 });
+    await sleep(600);
+
+    const geom390 = await mp.evaluate(() => {
+      const vw = window.innerWidth;
+      const overflow = document.documentElement.scrollWidth > vw + 1;
+      const seats = [...document.querySelectorAll('[data-testid^="seat-"]')].map((el) => {
+        const b = el.querySelector('.seat-body')?.getBoundingClientRect();
+        const st = el.querySelector('.seat-stack')?.getBoundingClientRect();
+        return { id: el.dataset.testid, b: b ? { l: b.left, r: b.right, t: b.top, b: b.bottom } : null, st: st ? { l: st.left, r: st.right, t: st.top, b: st.bottom } : null };
+      });
+      const clipped = seats.filter((s) => s.b && (s.b.l < -2 || s.b.r > vw + 2)).map((s) => s.id + ":" + Math.round(s.b.l) + ".." + Math.round(s.b.r));
+      const pins = [...document.querySelectorAll('[data-testid="pin-uk"], [data-testid="pin-us"]')].map((p) => { const r = p.getBoundingClientRect(); return { id: p.dataset.testid, l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+      const pinHits = [];
+      for (const p of pins) for (const s of seats) {
+        const q = s.b;
+        if (q && p.l < q.r && p.r > q.l && p.t < q.b && p.b > q.t) pinHits.push(p.id + "×" + s.id);
+      }
+      return { overflow, clipped, pinHits, spread: document.querySelector('[data-testid="poker-table"]')?.dataset.spread };
+    });
+    check("v1.4b 390x844 mobile: zero horizontal overflow and zero clipped seats", !geom390.overflow && geom390.clipped.length === 0, "overflow=" + geom390.overflow + " clipped=" + geom390.clipped.join(","));
+    check("v1.4b 390x844 mobile: zero overlap between flag pins and seat chip stacks/cards", geom390.pinHits.length === 0, geom390.pinHits.join(","));
+    check("v1.4b 390x844 mobile: default Seat Spread is Roomy", geom390.spread === "roomy", String(geom390.spread));
+
+    // Observe flying chip tosses & community cards on 390x844 mobile
+    let mobTossSeen = 0, mobSeatHits = 0, mobBoardHits = 0, gotTossShot = false, gotBoardShot = false;
+    const mt0 = Date.now();
+    while (Date.now() - mt0 < 45000 && !(gotTossShot && gotBoardShot)) {
+      if (await mp.isVisible('[data-testid="action-bar"]')) {
+        if (await mp.isVisible('[data-testid="btn-check"]')) await mp.click('[data-testid="btn-check"]').catch(() => {});
+        else await mp.click('[data-testid="btn-call"]').catch(() => {});
+      }
+      const snap = await mp.evaluate(() => {
+        const seats = [...document.querySelectorAll('[data-testid^="seat-"] .seat-body')].map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+        const bc = [...document.querySelectorAll('[data-testid="board"] svg[data-card]')].map((c) => c.getBoundingClientRect());
+        const board = bc.length ? { l: Math.min(...bc.map((c) => c.left)), r: Math.max(...bc.map((c) => c.right)), t: Math.min(...bc.map((c) => c.top)), b: Math.max(...bc.map((c) => c.bottom)) } : null;
+        const tosses = [...document.querySelectorAll('[data-testid="chip-toss"]')].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, op: Number(getComputedStyle(e).opacity), w: r.width }; });
+        return { seats, boardCount: bc.length, board, tosses };
+      });
+      for (const t of snap.tosses) {
+        if (t.op > 0.75 && t.w > 20) {
+          mobTossSeen++;
+          // Check landing/hold overlaps with seats & board
+          for (const s of snap.seats) if (t.l < s.r - 2 && t.r > s.l + 2 && t.t < s.b - 2 && t.b > s.t + 2) mobSeatHits++;
+          if (snap.board && t.l < snap.board.r && t.r > snap.board.l && t.t < snap.board.b && t.b > snap.board.t) mobBoardHits++;
+          if (!gotTossShot && mobTossSeen >= 2) {
+            await mp.screenshot({ path: SHOTS + "v14b_mob_toss.png" });
+            gotTossShot = true;
+          }
+        }
+      }
+      if (!gotBoardShot && snap.boardCount >= 3) {
+        await sleep(300);
+        await mp.screenshot({ path: SHOTS + "v14b_mob_board.png" });
+        gotBoardShot = true;
+      }
+      await sleep(90);
+    }
+    check("v1.4b 390x844 mobile: flying chip tosses seen and 0 overlaps with community cards", mobTossSeen >= 2 && mobBoardHits === 0, "seen=" + mobTossSeen + " boardHits=" + mobBoardHits);
+    check("v1.4b 390x844 mobile: flying chip tosses have 0 overlaps with any seat nameplate (" + mobSeatHits + ")", mobSeatHits === 0, "seatHits=" + mobSeatHits);
+
+    // Test Fuse Board Shortcuts in /play Settings
+    await mp.click('[data-testid="btn-settings"]');
+    await mp.waitForSelector('[data-testid="fuse-board"]', { timeout: 5000 });
+    const fuseVals = await mp.evaluate(() => ({
+      bot: document.querySelector('[data-testid="val-bot-pace"]')?.textContent,
+      hold: document.querySelector('[data-testid="val-toss-hold"]')?.textContent,
+      street: document.querySelector('[data-testid="val-street-sweep"]')?.textContent,
+      deal: document.querySelector('[data-testid="val-next-hand"]')?.textContent,
+    }));
+    check("v1.4b Fuse Board Shortcuts shows new slower Relaxed defaults (2.6s / 1.7s / 1.8s / 7.5s)", fuseVals.bot === "2.6s" && fuseVals.hold === "1.7s" && fuseVals.street === "1.8s" && fuseVals.deal === "7.5s", JSON.stringify(fuseVals));
+    await mp.screenshot({ path: SHOTS + "v14b_mob_fuse.png" });
+
+    // Switch Seat Spread to Extra Wide and verify live coordinate shift
+    const seat1Before = await mp.evaluate(() => document.querySelector('[data-testid="seat-1"]')?.style.left);
+    await mp.click('[data-testid="spread-wide"]'); await sleep(150);
+    const seat1Wide = await mp.evaluate(() => ({ left: document.querySelector('[data-testid="seat-1"]')?.style.left, spread: document.querySelector('[data-testid="poker-table"]')?.dataset.spread }));
+    await mp.click('[data-testid="spread-compact"]'); await sleep(150);
+    const seat1Compact = await mp.evaluate(() => ({ left: document.querySelector('[data-testid="seat-1"]')?.style.left, spread: document.querySelector('[data-testid="poker-table"]')?.dataset.spread }));
+    check("v1.4b Fuse Board Seat Spread updates seat positions live (Compact / Roomy / Extra Wide)", seat1Wide.spread === "wide" && seat1Compact.spread === "compact" && seat1Wide.left !== seat1Before && seat1Compact.left !== seat1Wide.left, seat1Before + " -> " + seat1Wide.left + " -> " + seat1Compact.left);
+
+    // Toggle Flying Chip Tosses OFF then Reset Fuse Board
+    await mp.click('[data-testid="fuse-chip-tosses"]'); await sleep(150);
+    const savedFuse = await mp.evaluate(() => JSON.parse(localStorage.getItem("pf_fuse_board_v1") || "{}"));
+    check("v1.4b Fuse Board toggles & spread save to localStorage", savedFuse.chipTossesOn === false && savedFuse.seatSpread === "compact", JSON.stringify(savedFuse));
+    await mp.click('[data-testid="fuse-reset"]'); await sleep(150);
+    const afterReset = await mp.evaluate(() => ({
+      spread: document.querySelector('[data-testid="poker-table"]')?.dataset.spread,
+      tossesOn: document.querySelector('[data-testid="fuse-chip-tosses"]')?.checked,
+      bot: document.querySelector('[data-testid="val-bot-pace"]')?.textContent,
+    }));
+    check("v1.4b 1-tap Reset Fuse Board restores all defaults cleanly", afterReset.spread === "roomy" && afterReset.tossesOn === true && afterReset.bot === "2.6s", JSON.stringify(afterReset));
+    check("v1.4b 390x844 mobile: zero console/page errors", mErr.length === 0, mErr.join(" ; "));
+    await mCtx.close();
+
+    // 2. 375x667 small mobile /play check
+    const sCtx = await br.newContext({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    const sp = await sCtx.newPage();
+    const sErr = []; sp.on("pageerror", (e) => sErr.push(String(e))); sp.on("console", (m) => { if (m.type() === "error") sErr.push(m.text()); });
+    await sp.goto(BASE + "/play");
+    await sp.click('[data-testid="btn-solo"]');
+    await sp.waitForSelector('[data-testid="poker-table"]', { timeout: 15000 });
+    await sleep(500);
+    const geom375 = await sp.evaluate(() => {
+      const vw = window.innerWidth;
+      const overflow = document.documentElement.scrollWidth > vw + 1;
+      const seats = [...document.querySelectorAll('[data-testid^="seat-"] .seat-body')].map((el) => el.getBoundingClientRect());
+      const clipped = seats.filter((r) => r.left < -2 || r.right > vw + 2).length;
+      const pins = [...document.querySelectorAll('[data-testid="pin-uk"], [data-testid="pin-us"]')].map((p) => p.getBoundingClientRect());
+      let pinHits = 0;
+      for (const p of pins) for (const s of seats) if (p.left < s.right && p.right > s.left && p.top < s.bottom && p.bottom > s.top) pinHits++;
+      return { overflow, clipped, pinHits };
+    });
+    check("v1.4b 375x667 small mobile: 0 overflow, 0 clipped seats, 0 flag/stack overlap, 0 errors", !geom375.overflow && geom375.clipped === 0 && geom375.pinHits === 0 && sErr.length === 0, JSON.stringify(geom375) + " " + sErr.join(";"));
+    await sCtx.close();
+
+    // 3. Desktop /play & /tv verification shots + flag/pin overlap check
+    const dCtx = await br.newContext({ viewport: { width: 1280, height: 800 } });
+    const dp = await dCtx.newPage();
+    await dp.goto(BASE + "/play");
+    await dp.click('[data-testid="btn-solo"]');
+    await dp.waitForSelector('[data-testid="poker-table"]', { timeout: 15000 });
+    await sleep(1100);
+    const deskPins = await dp.evaluate(() => {
+      const seats = [...document.querySelectorAll('[data-testid^="seat-"] .seat-body')].map((el) => el.getBoundingClientRect());
+      const pins = [...document.querySelectorAll('[data-testid="pin-uk"], [data-testid="pin-us"]')].map((p) => p.getBoundingClientRect());
+      let hits = 0;
+      for (const p of pins) for (const s of seats) if (p.left < s.right && p.right > s.left && p.top < s.bottom && p.bottom > s.top) hits++;
+      return hits;
+    });
+    check("v1.4b desktop /play: zero overlap between flag pins and seats", deskPins === 0, "hits=" + deskPins);
+    await dp.screenshot({ path: SHOTS + "v14b_desk_play.png" });
+    await dCtx.close();
+
+    const tvCtx3 = await br.newContext({ viewport: { width: 1280, height: 720 } });
+    const tv3 = await tvCtx3.newPage();
+    await tv3.goto(BASE + "/tv");
+    await tv3.waitForSelector('[data-testid="tv-fuse-dials"]', { timeout: 15000 });
+    await tv3.click('[data-testid="tv-fill"]');
+    await tv3.click('[data-testid="tv-start"]');
+    await sleep(1000);
+    check("v1.4b /tv Host Controls includes Fuse Board Shortcuts panel", (await tv3.locator('[data-testid="tv-fuse-dials"]').count()) === 1);
+    await tv3.screenshot({ path: SHOTS + "v14b_tv.png" });
+    await tvCtx3.close();
+  }
 } catch (e) {
   check("E2E crashed", false, e.stack || String(e));
 } finally {

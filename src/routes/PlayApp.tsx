@@ -15,6 +15,7 @@ import { sfx } from "../audio/sfx";
 import { shareRecap } from "../lib/recap";
 import type { TableState, RoomMeta } from "../lib/types";
 import { SpeedDial, useApplySavedSpeed } from "../components/SpeedDial";
+import { FuseBoardPanel, useApplySavedFuse } from "../components/FuseBoard";
 
 export default function PlayApp() {
   const params = new URLSearchParams(location.search);
@@ -57,6 +58,7 @@ function Lobby({ onGo }: { onGo: (h: Hello) => void }) {
 function Game({ hello }: { hello: Hello }) {
   const { state, room, chat, banter, emojis, error, fatal, send } = usePoker(hello);
   useApplySavedSpeed(room, send);
+  useApplySavedFuse(room, send);
   const [showInvite, setShowInvite] = useState(false);
   const [prof, setProf] = useState<Profile>(loadProfile()); const [editProf, setEditProf] = useState(false);
   const seated = !!state && state.youSeat >= 0;
@@ -70,7 +72,7 @@ function Game({ hello }: { hello: Hello }) {
   return (
     <div className="play" data-testid="play-screen">
       <TopBar right={<>{room.mode !== "solo" && <button className="code-chip" onClick={() => setShowInvite(true)} data-testid="room-code">Room {room.code} · Invite</button>}<button className="ibtn" onClick={() => setShowChat(!showChat)} title="Chat">💬</button>{state.youSeat >= 0 && <button className="head-profile" data-testid="play-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}</>}
-        settingsExtra={<><SpeedDial room={room} send={send} canChange={room.isHost} />{room.isHost ? <HostTools s={state} room={room} send={send} /> : null}</>} />
+        settingsExtra={<><SpeedDial room={room} send={send} canChange={room.isHost} /><FuseBoardPanel room={room} send={send} canChange={room.isHost} />{room.isHost ? <HostTools s={state} room={room} send={send} /> : null}</>} />
       <main className="play-main">
         <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} emojis={emojis} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />

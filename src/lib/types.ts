@@ -19,7 +19,7 @@ export interface TableState {
   smallBlind: number; bigBlind: number; escalate: boolean; currentBet: number; startingStack: number;
   seats: (SeatView | null)[]; youSeat: number; legal: Legal | null; hint: string; summary: Summary | null; streetHeld?: boolean;
 }
-export interface RoomMeta { code: string; mode: "solo" | "online" | "tv"; autoDeal: boolean; isHost: boolean; role: "player" | "tv" | "spectator"; playerId: string | null; humans: number; bots: number; freeSeats: number; emojiOn?: boolean; emojiMax?: number; speed?: "relaxed" | "normal" | "fast" }
+export interface RoomMeta { code: string; mode: "solo" | "online" | "tv"; autoDeal: boolean; isHost: boolean; role: "player" | "tv" | "spectator"; playerId: string | null; humans: number; bots: number; freeSeats: number; emojiOn?: boolean; emojiMax?: number; speed?: "relaxed" | "normal" | "fast"; botDelayMs?: number | null; streetDelayMs?: number | null; dealDelayMs?: number | null; bidTickerOn?: boolean }
 export interface EmojiPop { id: number; emoji: string; at: number }
 export interface ChatMsg { from: string; text: string; at: number; emote?: boolean }
 export interface Banter { id: number; botKey: string; name: string; avatar: string; text: string; seat?: number; kind?: string }

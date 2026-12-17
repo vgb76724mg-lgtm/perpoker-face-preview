@@ -8,9 +8,9 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 // v1.4 Game Speed dial. Relaxed is the new default (Gavin: "slightly slowing down the pace") so every bid can be watched flying into the pot.
 export type GameSpeed = "relaxed" | "normal" | "fast";
 export const SPEEDS: Record<GameSpeed, { bot: number; street: number; deal: number }> = {
-  relaxed: { bot: 1550, street: 1200, deal: 6000 },
-  normal: { bot: 950, street: 450, deal: 4500 },
-  fast: { bot: 500, street: 0, deal: 3200 },
+  relaxed: { bot: 2600, street: 1800, deal: 7500 },
+  normal: { bot: 1500, street: 1100, deal: 5000 },
+  fast: { bot: 550, street: 0, deal: 3000 },
 };
 const DEFAULT_SPEED: GameSpeed = (["relaxed", "normal", "fast"] as string[]).includes(String(process.env.PF_DEFAULT_SPEED)) ? (process.env.PF_DEFAULT_SPEED as GameSpeed) : "relaxed";
 // test hooks: env overrides keep automated E2E brisk
@@ -54,13 +54,15 @@ class Room {
   emojiLast = new Map<string, number>();
   code = newCode(); table = new PokerTable(); clients = new Set<Client>();
   speed: GameSpeed = DEFAULT_SPEED; streetTimer: NodeJS.Timeout | null = null;
+  botDelayOverride: number | null = null; streetDelayOverride: number | null = null; dealDelayOverride: number | null = null;
+  bidTickerOn = true;
   autoDeal: boolean; botTimer: NodeJS.Timeout | null = null; dealTimer: NodeJS.Timeout | null = null; idleTimer: NodeJS.Timeout | null = null;
   chat: { from: string; text: string; at: number; emote?: boolean }[] = [];
   emittedEvents = 0; lastBanter = new Map<string, number>(); lastAnyBanter = 0; handSeen = 0;
   constructor(public mode: Mode) { this.autoDeal = mode === "solo"; this.table.deferStreets = true; rooms.set(this.code, this); }
-  botDelay() { return ENV_BOT ?? SPEEDS[this.speed].bot; }
-  streetDelay() { return ENV_STREET ?? SPEEDS[this.speed].street; }
-  dealDelay() { return ENV_DEAL ?? SPEEDS[this.speed].deal; }
+  botDelay() { return ENV_BOT ?? this.botDelayOverride ?? SPEEDS[this.speed].bot; }
+  streetDelay() { return ENV_STREET ?? this.streetDelayOverride ?? SPEEDS[this.speed].street; }
+  dealDelay() { return ENV_DEAL ?? this.dealDelayOverride ?? SPEEDS[this.speed].deal; }
 
   addBots(count: number) {
     let added = 0;
@@ -88,7 +90,7 @@ class Room {
   broadcast() {
     for (const c of this.clients) {
       const view = this.table.view(c.role === "player" ? c.playerId : null);
-      send(c, { t: "state", state: view, room: { code: this.code, mode: this.mode, autoDeal: this.autoDeal, isHost: this.isHostAction(c), role: c.role, playerId: c.playerId, humans: this.table.players().filter((p) => !p.isBot).length, bots: this.table.players().filter((p) => p.isBot).length, freeSeats: this.table.seats.filter((s) => !s).length, emojiOn: this.emojiOn, emojiMax: this.emojiMax, speed: this.speed } });
+      send(c, { t: "state", state: view, room: { code: this.code, mode: this.mode, autoDeal: this.autoDeal, isHost: this.isHostAction(c), role: c.role, playerId: c.playerId, humans: this.table.players().filter((p) => !p.isBot).length, bots: this.table.players().filter((p) => p.isBot).length, freeSeats: this.table.seats.filter((s) => !s).length, emojiOn: this.emojiOn, emojiMax: this.emojiMax, speed: this.speed, botDelayMs: this.botDelayOverride, streetDelayMs: this.streetDelayOverride, dealDelayMs: this.dealDelayOverride, bidTickerOn: this.bidTickerOn } });
     }
   }
   sendAll(msg: unknown) { for (const c of this.clients) send(c, msg); }
@@ -170,7 +172,7 @@ class Room {
         const pers = PERSONALITY[p.botKey!];
         if (d.lineKind) this.banter(pers, d.lineKind, d.lineKind === "allin");
         this.afterChange();
-      }, Math.round(this.botDelay() * (0.85 + Math.random() * 0.3)));
+      }, Math.round(this.botDelay() * (0.88 + Math.random() * 0.24)));
     } else if (!p.connected) {
       const seat = t.toAct;
       this.botTimer = setTimeout(() => { this.botTimer = null; if (t.toAct === seat && t.inProgress()) { t.act(seat, t.legal(seat).canCheck ? "check" : "fold"); this.afterChange(); } else this.scheduleBot(); }, 4000);
@@ -202,7 +204,14 @@ class Room {
           if (!t.inProgress()) { for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; } }
           this.sendAll({ t: "chat", from: "Dealer", text: "Starting stack set to " + t.startingStack.toLocaleString() + " Acid Chips (blinds " + t.smallBlind + "/" + t.bigBlind + ")" + (t.inProgress() ? " — applies from the next new game." : "."), at: Date.now() });
         }
-        if (m.speed === "relaxed" || m.speed === "normal" || m.speed === "fast") this.speed = m.speed; // v1.4 Game Speed
+        if (m.speed === "relaxed" || m.speed === "normal" || m.speed === "fast") { this.speed = m.speed; if (m.botDelayMs === undefined) this.botDelayOverride = null; if (m.streetDelayMs === undefined) this.streetDelayOverride = null; if (m.dealDelayMs === undefined) this.dealDelayOverride = null; }
+        if (m.botDelayMs === null) this.botDelayOverride = null;
+        else if (typeof m.botDelayMs === "number" && Number.isFinite(m.botDelayMs)) this.botDelayOverride = Math.max(400, Math.min(5000, Math.round(m.botDelayMs)));
+        if (m.streetDelayMs === null) this.streetDelayOverride = null;
+        else if (typeof m.streetDelayMs === "number" && Number.isFinite(m.streetDelayMs)) this.streetDelayOverride = Math.max(0, Math.min(4000, Math.round(m.streetDelayMs)));
+        if (m.dealDelayMs === null) this.dealDelayOverride = null;
+        else if (typeof m.dealDelayMs === "number" && Number.isFinite(m.dealDelayMs)) this.dealDelayOverride = Math.max(2000, Math.min(12000, Math.round(m.dealDelayMs)));
+        if (typeof m.bidTickerOn === "boolean") this.bidTickerOn = m.bidTickerOn;
         if (typeof m.emojiOn === "boolean") { this.emojiOn = m.emojiOn; if (!this.emojiOn) { this.emojis.clear(); this.sendAll({ t: "emojiClear" }); } }
         if (m.emojiMax === 1 || m.emojiMax === 2) { this.emojiMax = m.emojiMax; for (const [, l] of this.emojis) while (l.length > this.emojiMax) l.shift(); for (const [s, l] of this.emojis) this.sendAll({ t: "emojiSeat", seat: s, items: l }); }
         this.broadcast(); return;

@@ -4,10 +4,25 @@ import { Avatar } from "./Avatar";
 import { FeltDecor, RailPins } from "./Decor";
 import { useState } from "react";
 import { useChipTosses, ChipTossLayer } from "./ChipToss";
+import { useFuseBoard } from "./FuseBoard";
+import type { SeatSpread } from "../lib/fuseBoard";
 
-const POS_WIDE = [[50, 86], [9, 64], [13, 17], [50, 4], [87, 17], [91, 64]];
-const POS_TALL = [[50, 88], [22, 68], [22, 30], [50, 8], [78, 30], [78, 68]];
-const POS_TV = [[50, 86], [10, 64], [14, 22], [50, 10], [86, 22], [90, 64]];
+const POS_WIDE: Record<SeatSpread, number[][]> = {
+  compact: [[50, 84], [12, 63], [16, 19], [50, 6], [84, 19], [88, 63]],
+  roomy:   [[50, 88], [8, 65],  [12, 16], [50, 4], [88, 16], [92, 65]],
+  wide:    [[50, 91], [6, 68],  [10, 13], [50, 2], [90, 13], [94, 68]],
+};
+const POS_TALL: Record<SeatSpread, number[][]> = {
+  compact: [[50, 88], [21, 69], [21, 29], [50, 9], [79, 29], [79, 69]],
+  roomy:   [[50, 92], [16, 74], [16, 24], [50, 6], [84, 24], [84, 74]],
+  wide:    [[50, 95], [13, 77], [13, 21], [50, 4], [87, 21], [87, 77]],
+};
+const POS_TV: Record<SeatSpread, number[][]> = {
+  compact: [[50, 84], [12, 63], [16, 23], [50, 11], [84, 23], [88, 63]],
+  roomy:   [[50, 87], [9, 65],  [13, 20], [50, 9],  [87, 20], [91, 65]],
+  wide:    [[50, 90], [7, 67],  [11, 17], [50, 7],  [89, 17], [93, 67]],
+};
+
 function chipColor(n: number) { return n >= 500 ? "#212121" : n >= 100 ? "#1565c0" : n >= 25 ? "#2e7d32" : "#c62828"; }
 export function ChipStack({ amount, big = false }: { amount: number; big?: boolean }) {
   const n = Math.min(5, Math.max(1, Math.ceil(Math.log10(amount + 1))));
@@ -20,19 +35,20 @@ export function ChipStack({ amount, big = false }: { amount: number; big?: boole
 }
 
 export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], showHeroCards = true, emojis = {} }: { s: TableState; heroSeat?: number; big?: boolean; banter?: Banter[]; showHeroCards?: boolean; emojis?: Record<number, EmojiPop[]> }) {
+  const fuse = useFuseBoard();
   const rot = heroSeat >= 0 ? heroSeat : 0;
   const tall = !big && typeof window !== "undefined" && window.innerWidth < 600;
-  const POS = tall ? POS_TALL : big ? POS_TV : POS_WIDE;
+  const POS = (tall ? POS_TALL : big ? POS_TV : POS_WIDE)[fuse.seatSpread];
   const winners = new Set(s.summary?.winners.map((w) => w.seat) || []);
   // v1.3: highlight the winning 5 cards (from showdown reveals) on the board
   const bestCards = new Set<string>();
   if (s.phase === "showdown" && s.summary?.showdown) for (const rv of s.summary.revealed) if (winners.has(rv.seat)) for (const c of rv.best || []) bestCards.add(c);
-  const cw = big ? 92 : tall ? 40 : 46;
-  // v1.4 chip tosses + pot pulse
+  const cw = big ? 92 : tall ? 38 : 46;
+  // v1.4/v1.4b chip tosses + pot pulse (respecting Fuse Board holdMs & ON/OFF)
   const [potPulse, setPotPulse] = useState(0);
-  const tosses = useChipTosses(s, () => { setPotPulse((n) => n + 1); });
+  const tosses = useChipTosses(s, () => { setPotPulse((n) => n + 1); }, { enabled: fuse.chipTossesOn, holdMs: fuse.tossHoldMs });
   return (
-    <div className={"felt-wrap" + (big ? " big" : "")} data-testid="poker-table">
+    <div className={"felt-wrap" + (big ? " big" : "")} data-testid="poker-table" data-spread={fuse.seatSpread}>
       <div className="felt">
         <div className="felt-inner" />
         <FeltDecor big={big} />
@@ -53,10 +69,10 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         const k = (i - rot + 6) % 6; const [x, y] = POS[k];
         const active = s.toAct === i; const isHero = i === heroSeat;
         const bub = banter.filter((b) => b.botKey === p.botKey && p.isBot).slice(-1)[0];
-        // v1.1: bets sit on an ellipse inside the felt, between the seat and the board, never over the board cards.
-        const cx = 50, cy = 46; let dx = x - cx, dy = y - cy;
-        if (tall && Math.abs(dy) < 12 && Math.abs(dx) > 10) dy += dx < 0 ? 9 : -9; // nudge side seats' bets off the board row on phones
-        const rx = big ? 29 : tall ? 27 : 29, ry = big ? 23 : tall ? 25 : 24;
+        // Street bets sit cleanly on an inner ellipse inside the felt, between the outward seats and the board.
+        const cx = 50, cy = tall ? 50 : 46; let dx = x - cx, dy = y - cy;
+        if (tall && Math.abs(dy) < 12 && Math.abs(dx) > 10) dy += dx < 0 ? 10 : -10;
+        const rx = big ? 29 : tall ? 22 : 29, ry = big ? 23 : tall ? 23 : 24;
         const kk = 1 / Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2 || 1);
         const bx = cx + dx * kk, by = cy + dy * kk;
         return (
@@ -64,11 +80,11 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
             <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
               <div className="seat-cards">
                 {p.hole.length === 2 && (showHeroCards || !isHero)
-                  ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 50 : 38} className="deal-in" highlight={s.phase === "showdown" && winners.has(i) && !!s.summary?.revealed.find((rv) => rv.seat === i)?.best?.includes(c)} />)
-                  : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : 32} />) : null}
+                  ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 48 : tall ? 34 : 38} className="deal-in" highlight={s.phase === "showdown" && winners.has(i) && !!s.summary?.revealed.find((rv) => rv.seat === i)?.best?.includes(c)} />)
+                  : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : tall ? 28 : 32} />) : null}
               </div>
               <div className="seat-body">
-                <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 64 : tall ? 34 : 42} active={active} avatar={p.avatar} />
+                <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 64 : isHero ? (tall ? 38 : 50) : (tall ? 32 : 42)} active={active} avatar={p.avatar} />
                 <div className="seat-info">
                   <div className="seat-name">{p.name}{!p.connected && !p.isBot ? " 📴" : ""}</div>
                   <div className="seat-stack">{p.busted ? "BUSTED" : p.stack.toLocaleString()}</div>
@@ -86,7 +102,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
           </div>
         );
       })}
-      <ChipTossLayer tosses={tosses} big={big} pos={POS} rot={rot} />
+      <ChipTossLayer tosses={tosses} big={big} tall={tall} pos={POS} rot={rot} />
     </div>
   );
 }

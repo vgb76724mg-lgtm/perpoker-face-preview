@@ -214,5 +214,14 @@ for (let i = 0; i < 4; i++) fuzz(500, false, "RANDOM FUZZ #" + (i + 1));
   check("v1.2 new player with no stack gets 5,000", d.seats[0]!.stack === 5000, String(d.seats[0]!.stack));
 }
 
+
+// ---------- 12. v1.4b: slower default Relaxed pace + Normal/Fast presets ----------
+{
+  const { SPEEDS } = await import("../rooms.js");
+  check("v1.4b Relaxed default timings: bot ~2.6s (2.3-2.9s), street 1.8s, deal 7.5s", SPEEDS.relaxed.bot === 2600 && SPEEDS.relaxed.street === 1800 && SPEEDS.relaxed.deal === 7500, JSON.stringify(SPEEDS.relaxed));
+  check("v1.4b Normal timings: bot 1.5s, street 1.1s, deal 5.0s", SPEEDS.normal.bot === 1500 && SPEEDS.normal.street === 1100 && SPEEDS.normal.deal === 5000, JSON.stringify(SPEEDS.normal));
+  check("v1.4b Fast timings: bot 0.55s, street 0ms, deal 3.0s", SPEEDS.fast.bot === 550 && SPEEDS.fast.street === 0 && SPEEDS.fast.deal === 3000, JSON.stringify(SPEEDS.fast));
+}
+
 console.log("\n==== " + pass + " passed, " + fail + " failed ====");
 if (fail) { console.log(fails.join("\n")); process.exit(1); }

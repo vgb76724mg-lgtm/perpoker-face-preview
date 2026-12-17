@@ -88,7 +88,7 @@ function Hand({ hello }: { hello: Hello }) {
     <div className={"hand" + (myTurn ? " my-turn" : "")} data-testid="hand-screen">
       <div className="hand-head"><Logo size={16} /><span className="code-chip">Room {room.code}</span>{state.youSeat >= 0 && <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}<AudioControls /></div>
       <FreeBadge compact />
-      <BidTicker s={state} />
+      {room.bidTickerOn !== false && <BidTicker s={state} />}
       <div className="hand-board" data-testid="hand-board">
         {[0, 1, 2, 3, 4].map((i) => state.board[i] ? <PlayingCard key={i} card={state.board[i]} w={52} /> : <div key={i} className="card-slot" style={{ width: 52, height: 73 }} />)}
       </div>

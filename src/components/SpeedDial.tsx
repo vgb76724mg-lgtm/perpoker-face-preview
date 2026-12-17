@@ -1,6 +1,7 @@
-// v1.4 Game Speed dial (host): Relaxed (new default) / Normal / Fast. Remembered on this device.
+// v1.4/v1.4b Game Speed dial (host): Relaxed (default) / Normal / Fast. Remembered on this device.
 import { useEffect } from "react";
 import type { RoomMeta } from "../lib/types";
+import { fuseBoard, PRESET_DEFAULTS } from "../lib/fuseBoard";
 
 export type GameSpeed = "relaxed" | "normal" | "fast";
 const KEY = "pf_speed";
@@ -20,10 +21,15 @@ export function useApplySavedSpeed(room: RoomMeta | null, send: (m: Record<strin
 
 export function SpeedDial({ room, send, canChange = true }: { room: RoomMeta; send: (m: Record<string, unknown>) => void; canChange?: boolean }) {
   const cur = room.speed || "relaxed";
+  const pick = (v: GameSpeed) => {
+    saveSpeed(v);
+    fuseBoard.set({ botPaceMs: null, streetSweepMs: null, nextHandMs: null, tossHoldMs: PRESET_DEFAULTS[v].tossHoldMs });
+    send({ t: "settings", speed: v, botDelayMs: null, streetDelayMs: null, dealDelayMs: null });
+  };
   return (
     <div className="row speed-dial" data-testid="speed-dial"><span>⏱️ Game speed:</span>
       {(["relaxed", "normal", "fast"] as GameSpeed[]).map((v) => <button key={v} className={"preset" + (cur === v ? " on" : "")} data-testid={"speed-" + v} disabled={!canChange} aria-pressed={cur === v}
-        onClick={() => { saveSpeed(v); send({ t: "settings", speed: v }); }}>{SPEED_LABEL[v]}</button>)}
+        onClick={() => pick(v)}>{SPEED_LABEL[v]}</button>)}
       {!canChange && <span className="muted small">(host sets the pace)</span>}
     </div>
   );
