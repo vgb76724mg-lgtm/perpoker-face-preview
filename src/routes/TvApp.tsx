@@ -8,10 +8,12 @@ import { AudioControls } from "../components/TopBar";
 import { FreeBadge, Logo } from "../components/Badge";
 import { statusText } from "./PlayApp";
 import { sfx } from "../audio/sfx";
+import { SpeedDial, useApplySavedSpeed } from "../components/SpeedDial";
 
 export default function TvApp() {
   const hello = useMemo(() => ({ mode: "tv" as const }), []);
   const { state, room, chat, banter, emojis, send } = usePoker(hello);
+  useApplySavedSpeed(room, send);
   if (!state || !room) return <div className="lobby"><Logo size={48} /><p>Setting up the living-room table…</p><FreeBadge /></div>;
   const handUrl = location.origin + "/hand?room=" + room.code;
   const humans = state.seats.filter((p) => p && !p.isBot).length;
@@ -35,6 +37,7 @@ export default function TvApp() {
           <button className="big-btn ghost" data-testid="tv-fill" onClick={() => host({ t: "fillBots", count: 5 })} disabled={room.freeSeats === 0}>🤖 Fill Empty Seats with Bots</button>
           <button className="big-btn ghost" data-testid="tv-new" onClick={() => host({ t: "newGame" })}>🔄 New Game</button>
           <div className="row tv-stacks" data-testid="tv-stack-presets"><span>Acid Chips:</span>{[1000, 5000, 10000].map((v) => <button key={v} className={"preset" + (state.startingStack === v ? " on" : "")} data-testid={"tv-stack-" + v} onClick={() => host({ t: "settings", startingStack: v })}>{v.toLocaleString()}</button>)}</div>
+          <SpeedDial room={room} send={send} />
           <label className="row"><input type="checkbox" checked={room.autoDeal} onChange={(e) => host({ t: "autoDeal", on: e.target.checked })} /> Auto-deal</label>
           <details className="tv-emoji-dials" data-testid="tv-emoji-dials"><summary>🎛️ Emoji pop-ups (host)</summary>
             <label className="row"><input type="checkbox" data-testid="tv-emoji-on" checked={room.emojiOn !== false} onChange={(e) => host({ t: "settings", emojiOn: e.target.checked })} /> Show phone emojis</label>

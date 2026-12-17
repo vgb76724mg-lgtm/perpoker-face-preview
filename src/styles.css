@@ -233,3 +233,34 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 .profile-emojis{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .profile-emo{width:40px;height:40px;border-radius:50%;border:2px solid transparent;background:#ffffff14;font-size:20px;color:#fff}
 .avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+
+/* ===== v1.4: animated Acid Chip bet tosses into the centre pot ===== */
+.chip-toss-layer{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:visible}
+.chip-toss{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;will-change:left,top,transform,opacity;filter:drop-shadow(0 4px 6px #000b)}
+.toss-chips{position:relative;width:24px;height:30px;flex:none}
+.toss-chips .chip{position:absolute;left:0;width:24px;height:11px;border-radius:50%;border:2px dashed #fff;box-shadow:0 1px 0 #0008}
+.chip-toss-layer.big .toss-chips{width:38px;height:46px}.chip-toss-layer.big .toss-chips .chip{width:38px;height:17px}
+.toss-pill{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;background:#0a0a0aee;border:3px solid var(--accent,#ffd54f);border-radius:12px;padding:3px 9px 4px;white-space:nowrap;box-shadow:0 0 0 2px #000a,0 0 14px var(--accent,#ffd54f)}
+.toss-name{font-size:11px;font-weight:800;color:#fff;opacity:.92;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.toss-amt{font-size:16px;font-weight:900;color:#ffe45c;letter-spacing:.3px}
+.chip-toss-layer.big .toss-name{font-size:17px;max-width:200px}.chip-toss-layer.big .toss-amt{font-size:28px}
+.chip-toss.k-allin .toss-pill{border-color:#ff1744;box-shadow:0 0 0 2px #000a,0 0 18px #ff1744}.chip-toss.k-allin .toss-amt{color:#ff8a80}
+.chip-toss.k-raise .toss-amt,.chip-toss.k-bet .toss-amt{color:#ffb74d}
+.chip-toss.k-sweep .toss-chips{opacity:.95}
+@media (max-width:600px){.toss-chips{width:18px;height:24px}.toss-chips .chip{width:18px;height:9px}.toss-name{font-size:10px;max-width:90px}.toss-amt{font-size:13px}.toss-pill{padding:2px 6px 3px;border-width:2px}}
+.pot.pot-pulse{animation:potPulse .6s ease-out}
+@keyframes potPulse{0%{box-shadow:0 0 0 0 #ffd600cc;border-color:#ffd600}60%{box-shadow:0 0 0 12px #ffd60000,0 0 26px #ffd600aa}100%{box-shadow:none}}
+/* v1.4: bigger, higher-contrast per-seat street bet badges */
+.bet .chipamt{font-size:15px;background:#000e;border:2px solid #ffd54f;color:#fff59d;padding:2px 8px;border-radius:8px;box-shadow:0 2px 6px #000a}
+.bet .chips{width:22px;height:28px}.bet .chip{width:22px;height:10px}
+.felt-wrap.big .bet .chipamt{font-size:26px;padding:3px 12px;border-width:3px}
+.felt-wrap.big .bet .chips{width:34px;height:42px}.felt-wrap.big .bet .chip{width:34px;height:15px}
+@media (max-width:600px){.bet .chipamt{font-size:13px;padding:1px 6px}.bet .chips{width:16px;height:22px}.bet .chip{width:16px;height:8px}}
+/* v1.4 /hand live bid ticker */
+.bid-ticker{min-height:30px;display:flex;align-items:center;justify-content:center;width:100%}
+.bid-callout{background:#0a0a0aee;border:2px solid #ffd54f;color:#fff;font-weight:800;font-size:15px;border-radius:999px;padding:4px 14px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 14px #ffd60066;animation:bidIn .25s ease-out, bidOut .5s ease-in 3.1s forwards}
+.bid-callout.k-allin{border-color:#ff5252;color:#ffcdd2}.bid-callout.k-raise,.bid-callout.k-bet{border-color:#ffb74d}
+@keyframes bidIn{from{transform:translateY(-8px) scale(.85);opacity:0}}@keyframes bidOut{to{opacity:0;transform:translateY(-6px)}}
+.hand .bid-ticker{margin:-2px 0}
+/* v1.4 Game Speed dial */
+.speed-dial .preset{min-width:78px}

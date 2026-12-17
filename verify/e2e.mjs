@@ -13,7 +13,7 @@ const results = []; const check = (n, ok, d = "") => { results.push({ n, ok: !!o
 const freePort = () => new Promise((res) => { const s = createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 const PORT = await freePort(); const BASE = "http://localhost:" + PORT;
-const srv = spawn(process.execPath, ["server-dist/index.mjs"], { cwd: new URL("..", import.meta.url).pathname, env: { ...process.env, PORT: String(PORT), PF_BOT_DELAY_MS: "350", PF_DEAL_DELAY_MS: "2000" }, stdio: ["ignore", "pipe", "pipe"] });
+const srv = spawn(process.execPath, ["server-dist/index.mjs"], { cwd: new URL("..", import.meta.url).pathname, env: { ...process.env, PORT: String(PORT), PF_BOT_DELAY_MS: "350", PF_DEAL_DELAY_MS: "2000", PF_STREET_DELAY_MS: "0" }, stdio: ["ignore", "pipe", "pipe"] });
 let srvLog = ""; srv.stdout.on("data", (d) => (srvLog += d)); srv.stderr.on("data", (d) => (srvLog += d));
 for (let i = 0; i < 50 && !/listening/.test(srvLog); i++) await sleep(100);
 check("production server boots on free port " + PORT, /listening/.test(srvLog), srvLog.trim());
@@ -298,6 +298,115 @@ try {
   check("/tv zero console/page errors", errs.tv.length === 0, errs.tv.join(" ; "));
   check("/hand zero console/page errors", errs.hand.length === 0, errs.hand.join(" ; "));
   await tvCtx.close(); await handCtx.close();
+
+  // ---------------- v1.4 Acid Chip bet tosses, /hand bid ticker, Game Speed dial ----------------
+  {
+    const v = await br.newContext({ viewport: { width: 1280, height: 800 } });
+    await v.addInitScript(() => { localStorage.setItem("pf_name", "Gavin"); });
+    const pg = await v.newPage(); const vErr = []; pg.on("pageerror", (e) => vErr.push(String(e))); pg.on("console", (m) => { if (m.type() === "error") vErr.push(m.text()); });
+    await pg.goto(BASE + "/play"); await pg.click('[data-testid="btn-solo"]');
+    await pg.waitForSelector('[data-testid="poker-table"]', { timeout: 15000 });
+    await pg.click('[data-testid="btn-settings"]');
+    await pg.waitForSelector('[data-testid="speed-dial"]', { timeout: 5000 });
+    const dial = await pg.$$eval('[data-testid="speed-dial"] .preset', (els) => els.map((e) => e.textContent.trim() + (e.classList.contains("on") ? "*" : "")));
+    check("v1.4 /play Settings has Game Speed dial Relaxed / Normal / Fast, Relaxed is default", dial.length === 3 && /Relaxed/.test(dial[0]) && /Normal/.test(dial[1]) && /Fast/.test(dial[2]) && dial[0].endsWith("*"), dial.join(" | "));
+    await pg.click('[data-testid="speed-fast"]'); await sleep(300);
+    const saved = await pg.evaluate(() => localStorage.getItem("pf_speed"));
+    check("v1.4 Game Speed choice is saved on the device (localStorage pf_speed)", saved === "fast" && (await pg.getAttribute('[data-testid="speed-fast"]', "aria-pressed")) === "true", "saved=" + saved);
+    await pg.click('[data-testid="speed-relaxed"]'); await sleep(300);
+    await pg.keyboard.press("Escape"); await pg.click('.drawer-head .ibtn').catch(() => {});
+    // observe tosses: appear with numeric amounts, travel toward the centre pot, then vanish from the DOM
+    const samples = []; const ids = new Map(); let boardHits = 0, maxLive = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 75000 && (ids.size < 6 || [...ids.values()].some((x) => !x.gone))) {
+      if (await pg.isVisible('[data-testid="action-bar"]')) { if (await pg.isVisible('[data-testid="btn-check"]')) await pg.click('[data-testid="btn-check"]').catch(() => {}); else await pg.click('[data-testid="btn-call"]').catch(() => {}); }
+      const snap = await pg.evaluate(() => {
+        const wrap = document.querySelector('[data-testid="poker-table"]').getBoundingClientRect();
+        const pot = document.querySelector('[data-testid="pot"]').getBoundingClientRect();
+        const bc = [...document.querySelectorAll('[data-testid="board"] svg[data-card]')].map((c) => c.getBoundingClientRect());
+        const boardCards = bc.length;
+        const board = bc.length ? { left: Math.min(...bc.map((c) => c.left)), right: Math.max(...bc.map((c) => c.right)), top: Math.min(...bc.map((c) => c.top)), bottom: Math.max(...bc.map((c) => c.bottom)) } : { left: 0, right: 0, top: 0, bottom: 0 };
+        return { boardCards, pot: { x: pot.left + pot.width / 2, y: pot.top + pot.height / 2 }, board: { l: board.left, r: board.right, t: board.top, b: board.bottom },
+          tosses: [...document.querySelectorAll('[data-testid="chip-toss"]')].map((e) => { const r = e.getBoundingClientRect(); return { key: e.dataset.seat + ":" + e.textContent + ":" + e.dataset.amount, txt: e.textContent, amt: Number(e.dataset.amount), x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom, op: Number(getComputedStyle(e).opacity) }; }),
+          sweeps: document.querySelectorAll('[data-testid="street-sweep"]').length, layerKids: document.querySelector('[data-testid="chip-toss-layer"]').children.length };
+      });
+      maxLive = Math.max(maxLive, snap.layerKids);
+      const live = new Set();
+      for (const t of snap.tosses) {
+        live.add(t.key);
+        const d = Math.hypot(t.x - snap.pot.x, t.y - snap.pot.y);
+        const rec = ids.get(t.key) || { txt: t.txt, amt: t.amt, first: d, min: d, gone: false, seen: 0 };
+        rec.min = Math.min(rec.min, d); rec.seen++; rec.gone = false; ids.set(t.key, rec);
+        if (snap.boardCards > 0 && t.op > 0.5 && t.l < snap.board.r && t.r > snap.board.l && t.t < snap.board.b && t.b > snap.board.t) boardHits++;
+      }
+      for (const [k, rec] of ids) if (!live.has(k)) rec.gone = true;
+      if (snap.sweeps) samples.push(snap.sweeps);
+      await sleep(90);
+    }
+    const all = [...ids.values()];
+    check("v1.4 /play: flying Acid Chip tosses appear for blinds/calls/bets/raises (" + all.length + " seen)", all.length >= 4, all.map((x) => x.txt).slice(0, 8).join(" | "));
+    check("v1.4 tosses show the numeric bid amount + action (e.g. +50 CALL, SB 25)", all.length > 0 && all.every((x) => x.amt > 0 && /\d/.test(x.txt) && /(SB|BB|CALL|BET|RAISE|ALL-IN)/.test(x.txt)), all.map((x) => x.txt).slice(0, 6).join(" | "));
+    const moved = all.filter((x) => x.min < x.first - 20 || x.min < 260);
+    check("v1.4 tosses move from the seat toward the centre pot", all.length > 0 && moved.length >= Math.ceil(all.length * 0.6), moved.length + "/" + all.length);
+    check("v1.4 tosses disappear cleanly afterwards (DOM cleaned up, no leaked chip elements)", all.length > 0 && all.every((x) => x.gone) && maxLive <= 8, "gone=" + all.filter((x) => x.gone).length + "/" + all.length + " maxLive=" + maxLive);
+    check("v1.4 street bets sweep into the pot when a street completes (" + samples.length + " sweep frames)", samples.length > 0);
+    check("v1.4 tosses never cover the community cards (" + boardHits + " overlaps while visible)", boardHits === 0, "hits=" + boardHits);
+    await sleep(3000);
+    const leftover = await pg.locator('[data-testid="chip-toss-layer"] > *').count();
+    check("v1.4 chip layer holds no stale elements after animations finish (or only live ones)", leftover <= 8, "left=" + leftover);
+    check("v1.4 /play zero console/page errors", vErr.length === 0, vErr.join(" ; "));
+    await v.close();
+
+    // mobile /play 390x844
+    const m = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const mp = await m.newPage(); const mErr = []; mp.on("pageerror", (e) => mErr.push(String(e)));
+    await mp.goto(BASE + "/play"); await mp.click('[data-testid="btn-solo"]');
+    await mp.waitForSelector('[data-testid="chip-toss"]', { timeout: 20000 }).catch(() => {});
+    await sleep(700); await mp.screenshot({ path: OUT + "v14_play_mobile.png" });
+    const mob = await mp.evaluate(() => ({ ok: document.documentElement.scrollWidth <= window.innerWidth + 1, toss: document.querySelectorAll('[data-testid="chip-toss"]').length }));
+    check("v1.4 /play mobile 390x844: chip tosses render, no sideways scroll, zero errors", mob.ok && mob.toss >= 1 && mErr.length === 0, JSON.stringify(mob) + mErr.join(";"));
+    await m.close();
+
+    // TV + phone: TV tosses, TV speed dial, /hand ticker
+    const tc = await br.newContext({ viewport: { width: 1280, height: 720 } });
+    const tv2 = await tc.newPage(); const tvErr = []; tv2.on("pageerror", (e) => tvErr.push(String(e))); tv2.on("console", (m) => { if (m.type() === "error") tvErr.push(m.text()); });
+    const tvF = []; tv2.on("websocket", (ws) => ws.on("framereceived", (f) => { try { tvF.push(JSON.parse(f.payload)); } catch {} }));
+    await tv2.goto(BASE + "/tv");
+    await tv2.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('[data-testid="tv-code"]')?.textContent || ""), null, { timeout: 15000 });
+    const code2 = (await tv2.textContent('[data-testid="tv-code"]')).trim();
+    const tvDial = await tv2.$$eval('[data-testid="speed-dial"] .preset', (els) => els.map((e) => e.textContent.trim() + (e.classList.contains("on") ? "*" : "")));
+    check("v1.4 /tv Host Controls has Game Speed dial, Relaxed default", tvDial.length === 3 && tvDial[0].endsWith("*"), tvDial.join(" | "));
+    const hc = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await hc.addInitScript(() => { localStorage.setItem("pf_name", "Gav"); });
+    const hd = await hc.newPage(); const hdErr = []; hd.on("pageerror", (e) => hdErr.push(String(e))); hd.on("console", (m) => { if (m.type() === "error") hdErr.push(m.text()); });
+    const hdF = []; hd.on("websocket", (ws) => ws.on("framereceived", (f) => { try { hdF.push(JSON.parse(f.payload)); } catch {} }));
+    await hd.goto(BASE + "/hand?room=" + code2); await hd.waitForSelector('[data-testid="hand-screen"]', { timeout: 15000 });
+    await tv2.click('[data-testid="tv-fill"]'); await tv2.click('[data-testid="tv-start"]');
+    let tvToss = 0, tvGone = false, ticks = [], tickLeak = false, tvShot = false, hdShot = false;
+    const t1 = Date.now();
+    while (Date.now() - t1 < 60000 && !(tvGone && ticks.length >= 2)) {
+      const n = await tv2.locator('[data-testid="chip-toss"]').count();
+      if (n) { tvToss = Math.max(tvToss, n); if (!tvShot) { await sleep(650); await tv2.screenshot({ path: OUT + "v14_tv_toss.png" }); tvShot = true; } }
+      else if (tvToss && !tvGone) tvGone = (await tv2.locator('[data-testid="chip-toss-layer"] [data-testid="chip-toss"]').count()) === 0;
+      const tk = await hd.locator('[data-testid="bid-callout"]').textContent().catch(() => null);
+      if (tk && !ticks.includes(tk)) { ticks.push(tk); if (!hdShot) { await sleep(450); await hd.screenshot({ path: OUT + "v14_hand_ticker.png" }); hdShot = true; } }
+      if (tk && /[2-9TJQKA][♠♥♦♣]/.test(tk)) tickLeak = true;
+      if (await hd.isVisible('[data-testid="action-bar"]')) { if (await hd.isVisible('[data-testid="btn-check"]')) await hd.click('[data-testid="btn-check"]').catch(() => {}); else await hd.click('[data-testid="btn-call"]').catch(() => {}); }
+      await sleep(100);
+    }
+    check("v1.4 /tv: chip tosses fly into the centre pot and disappear afterwards", tvToss >= 1 && tvGone, "maxToss=" + tvToss + " gone=" + tvGone);
+    check("v1.4 /hand shows live bid ticker for other players' bids (" + ticks.length + ")", ticks.length >= 1 && ticks.every((t) => t.includes("🪙") && /Pot [\d,]+/.test(t)), ticks.slice(0, 4).join(" | "));
+    check("v1.4 /hand ticker never shows own bids", !ticks.some((t) => /Gav /.test(t)), ticks.join(" | "));
+    const mySeat = hdF.filter((m) => m.t === "state").map((m) => m.state.youSeat).find((x) => x >= 0);
+    let leaks = 0;
+    for (const m of hdF) if (m.t === "state" && m.state.phase !== "showdown") m.state.seats.forEach((s, i) => { if (s && i !== mySeat && s.hole && s.hole.length) leaks++; });
+    check("v1.4 /hand receives no other player's hole cards before showdown", leaks === 0 && !tickLeak, "leaks=" + leaks);
+    await tv2.click('[data-testid="speed-normal"]'); await sleep(400);
+    check("v1.4 /tv host can switch Game Speed to Normal", (await tv2.getAttribute('[data-testid="speed-normal"]', "aria-pressed")) === "true");
+    await tv2.click('[data-testid="speed-relaxed"]'); await sleep(300);
+    check("v1.4 /tv + /hand zero console/page errors", tvErr.length === 0 && hdErr.length === 0, [...tvErr, ...hdErr].join(" ; "));
+    await tc.close(); await hc.close();
+  }
 } catch (e) {
   check("E2E crashed", false, e.stack || String(e));
 } finally {

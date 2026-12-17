@@ -14,6 +14,7 @@ import { Avatar } from "../components/Avatar";
 import { sfx } from "../audio/sfx";
 import { shareRecap } from "../lib/recap";
 import type { TableState, RoomMeta } from "../lib/types";
+import { SpeedDial, useApplySavedSpeed } from "../components/SpeedDial";
 
 export default function PlayApp() {
   const params = new URLSearchParams(location.search);
@@ -55,6 +56,7 @@ function Lobby({ onGo }: { onGo: (h: Hello) => void }) {
 
 function Game({ hello }: { hello: Hello }) {
   const { state, room, chat, banter, emojis, error, fatal, send } = usePoker(hello);
+  useApplySavedSpeed(room, send);
   const [showInvite, setShowInvite] = useState(false);
   const [prof, setProf] = useState<Profile>(loadProfile()); const [editProf, setEditProf] = useState(false);
   const seated = !!state && state.youSeat >= 0;
@@ -68,7 +70,7 @@ function Game({ hello }: { hello: Hello }) {
   return (
     <div className="play" data-testid="play-screen">
       <TopBar right={<>{room.mode !== "solo" && <button className="code-chip" onClick={() => setShowInvite(true)} data-testid="room-code">Room {room.code} · Invite</button>}<button className="ibtn" onClick={() => setShowChat(!showChat)} title="Chat">💬</button>{state.youSeat >= 0 && <button className="head-profile" data-testid="play-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}</>}
-        settingsExtra={room.isHost ? <HostTools s={state} room={room} send={send} /> : null} />
+        settingsExtra={<><SpeedDial room={room} send={send} canChange={room.isHost} />{room.isHost ? <HostTools s={state} room={room} send={send} /> : null}</>} />
       <main className="play-main">
         <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} emojis={emojis} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
@@ -109,6 +111,7 @@ function Game({ hello }: { hello: Hello }) {
 export function statusText(s: TableState): string {
   if (s.phase === "waiting") return "Waiting for the deal…";
   if (s.phase === "showdown") return s.summary?.winners.map((w) => w.name + " wins " + w.amount.toLocaleString()).join(" · ") || "";
+  if (s.streetHeld) return "🪙 Bets sweeping into the pot…";
   const p = s.seats[s.toAct]; return p ? (p.isBot ? p.name + " is thinking…" : "Waiting for " + p.name + "…") : "";
 }
 

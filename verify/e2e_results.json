@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-17T22:17:29.939Z",
-  "passed": 55,
-  "total": 55,
+  "at": "2026-12-17T22:58:19.597Z",
+  "passed": 73,
+  "total": 73,
   "results": [
     {
-      "n": "production server boots on free port 46155",
+      "n": "production server boots on free port 42291",
       "ok": true,
-      "d": "Perpoker Face (free play-money) listening on :46155"
+      "d": "Perpoker Face (free play-money) listening on :42291"
     },
     {
       "n": "/healthz reports realMoney:false",
@@ -49,14 +49,14 @@
       "d": "4"
     },
     {
-      "n": "/play: human acted (check/call/raise) 14 times incl. a raise",
+      "n": "/play: human acted (check/call/raise) 9 times incl. a raise",
       "ok": true,
-      "d": "actions=14"
+      "d": "actions=9"
     },
     {
       "n": "/play: reached showdown/hand result 3 times",
       "ok": true,
-      "d": "🏆 Prichard wins 5,702 — Pair of Sixes | 🏆 Gavin wins 500 — Pair of Fives | 🏆 Gavin wins 500 — Two Pair, Kings and Queens"
+      "d": "🏆 Macron wins 570 — Straight, Ten High🏆 Gavin wins 569 — Straight, Ten High | 🏆 Prichard wins 10,150 — Two Pair, Aces and Jacks | 🏆 Kim wins 1,606 — Two Pair, Eights and Twos"
     },
     {
       "n": "/play: mid-hand screenshot captured",
@@ -81,7 +81,7 @@
     {
       "n": "/tv shows 4-letter room code",
       "ok": true,
-      "d": "LQLP"
+      "d": "HDKU"
     },
     {
       "n": "/tv shows 'Scan on your phone to get your private cards!'",
@@ -89,9 +89,9 @@
       "d": ""
     },
     {
-      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=LQLP",
+      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=HDKU",
       "ok": true,
-      "d": "http://localhost:46155/hand?room=LQLP"
+      "d": "http://localhost:42291/hand?room=HDKU"
     },
     {
       "n": "TV QR is big (>= 220px)",
@@ -136,12 +136,12 @@
     {
       "n": "phone receives its 2 private hole cards",
       "ok": true,
-      "d": "Jd 2c"
+      "d": "8c 6c"
     },
     {
       "n": "TV hides ALL hole cards before showdown (0 face-up, backs shown)",
       "ok": true,
-      "d": "faceUp=0 backs=12"
+      "d": "faceUp=0 backs=6"
     },
     {
       "n": "phone CALL updates TV live",
@@ -171,7 +171,7 @@
     {
       "n": "tapping 😊 instantly pops up the chat-style reaction pill (8 emojis)",
       "ok": true,
-      "d": "buttons=8 openMs=34"
+      "d": "buttons=8 openMs=77"
     },
     {
       "n": "reaction pill does not block the bottom-left corner-peek cards",
@@ -186,12 +186,12 @@
     {
       "n": "emoji test: second phone 'Nan' seated at a different seat",
       "ok": true,
-      "d": "Gav seat=0 Nan seat=2"
+      "d": "Gav seat=0 Nan seat=1"
     },
     {
       "n": "emoji cooldown (~1s): rapid sends don't stack beyond the accepted one",
       "ok": true,
-      "d": "[\"😮\"]"
+      "d": "[\"😂\",\"😮\"]"
     },
     {
       "n": "after cooldown a 2nd emoji shows: 2 on the seat",
@@ -264,9 +264,9 @@
       "d": "seat=0 avatars={\"0\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAA"
     },
     {
-      "n": "WS privacy audit: 45 TV state frames, 0 hole cards before showdown",
+      "n": "WS privacy audit: 35 TV state frames, 0 hole cards before showdown",
       "ok": true,
-      "d": "leaks=0 showdownFrames=1"
+      "d": "leaks=0 showdownFrames=3"
     },
     {
       "n": "/tv zero console/page errors",
@@ -275,6 +275,96 @@
     },
     {
       "n": "/hand zero console/page errors",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.4 /play Settings has Game Speed dial Relaxed / Normal / Fast, Relaxed is default",
+      "ok": true,
+      "d": "🐢 Relaxed* | 🙂 Normal | ⚡ Fast"
+    },
+    {
+      "n": "v1.4 Game Speed choice is saved on the device (localStorage pf_speed)",
+      "ok": true,
+      "d": "saved=fast"
+    },
+    {
+      "n": "v1.4 /play: flying Acid Chip tosses appear for blinds/calls/bets/raises (14 seen)",
+      "ok": true,
+      "d": "Old BoSB 25 | KimBB 50 | Karen+50 CALL | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+200 BET | Old BoALL-IN 4,750 | KimSB 25"
+    },
+    {
+      "n": "v1.4 tosses show the numeric bid amount + action (e.g. +50 CALL, SB 25)",
+      "ok": true,
+      "d": "Old BoSB 25 | KimBB 50 | Karen+50 CALL | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+200 BET"
+    },
+    {
+      "n": "v1.4 tosses move from the seat toward the centre pot",
+      "ok": true,
+      "d": "14/14"
+    },
+    {
+      "n": "v1.4 tosses disappear cleanly afterwards (DOM cleaned up, no leaked chip elements)",
+      "ok": true,
+      "d": "gone=14/14 maxLive=8"
+    },
+    {
+      "n": "v1.4 street bets sweep into the pot when a street completes (45 sweep frames)",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.4 tosses never cover the community cards (0 overlaps while visible)",
+      "ok": true,
+      "d": "hits=0"
+    },
+    {
+      "n": "v1.4 chip layer holds no stale elements after animations finish (or only live ones)",
+      "ok": true,
+      "d": "left=2"
+    },
+    {
+      "n": "v1.4 /play zero console/page errors",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.4 /play mobile 390x844: chip tosses render, no sideways scroll, zero errors",
+      "ok": true,
+      "d": "{\"ok\":true,\"toss\":2}"
+    },
+    {
+      "n": "v1.4 /tv Host Controls has Game Speed dial, Relaxed default",
+      "ok": true,
+      "d": "🐢 Relaxed* | 🙂 Normal | ⚡ Fast"
+    },
+    {
+      "n": "v1.4 /tv: chip tosses fly into the centre pot and disappear afterwards",
+      "ok": true,
+      "d": "maxToss=6 gone=true"
+    },
+    {
+      "n": "v1.4 /hand shows live bid ticker for other players' bids (3)",
+      "ok": true,
+      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Kim posted big blind 50 · Pot 75 | 🪙 Karen called +50 · Pot 125"
+    },
+    {
+      "n": "v1.4 /hand ticker never shows own bids",
+      "ok": true,
+      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Kim posted big blind 50 · Pot 75 | 🪙 Karen called +50 · Pot 125"
+    },
+    {
+      "n": "v1.4 /hand receives no other player's hole cards before showdown",
+      "ok": true,
+      "d": "leaks=0"
+    },
+    {
+      "n": "v1.4 /tv host can switch Game Speed to Normal",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.4 /tv + /hand zero console/page errors",
       "ok": true,
       "d": ""
     }

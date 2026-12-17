@@ -71,6 +71,8 @@ export class PokerTable {
   handNo = 0; lastSummary: HandSummary | null = null; handEvents: HandEvent[] = []; log: string[] = [];
   rng: (n: number) => number = (n) => randomInt(n);
   turnStartedAt = 0;
+  // v1.4 pacing: rooms can hold the table for a beat before the next street / showdown so chip tosses stay readable.
+  deferStreets = false; streetHeld = false; private releasing = false; private heldFinish = false;
 
   addPlayer(p: Player, seat?: number): number {
     let s = seat ?? this.seats.findIndex((x) => x === null);
@@ -197,14 +199,29 @@ export class PokerTable {
   }
 
   private afterExternalFold() {
-    if (this.live().length <= 1) this.finishHand();
+    if (this.live().length <= 1) { if (this.hold("finish")) return; this.finishHand(); }
     else if (this.toAct >= 0 && !this.needsAction(this.seats[this.toAct]!)) this.advance(this.toAct);
   }
 
+  /** v1.4: pause before a street ends / hand finishes when the room wants an unhurried beat. */
+  private hold(kind: "street" | "finish"): boolean {
+    if (!this.deferStreets || this.releasing) return false;
+    this.streetHeld = true; this.heldFinish = kind === "finish"; this.toAct = -1;
+    return true;
+  }
+  /** v1.4: continue after the beat. Returns true if the table moved on. */
+  releaseStreet(): boolean {
+    if (!this.streetHeld) return false;
+    this.streetHeld = false; this.releasing = true;
+    try { if (this.heldFinish) this.finishHand(); else this.endStreet(); } finally { this.releasing = false; this.heldFinish = false; }
+    return true;
+  }
+
   private advance(from: number) {
-    if (this.live().length <= 1) { this.finishHand(); return; }
+    if (this.live().length <= 1) { if (this.hold("finish")) return; this.finishHand(); return; }
     const n = this.next(from, (p) => this.needsAction(p));
     if (n >= 0) { this.setTurn(n); return; }
+    if (this.hold("street")) return;
     this.endStreet();
   }
 
@@ -302,6 +319,7 @@ export class PokerTable {
       legal: me && this.toAct === viewerSeat ? this.legal(viewerSeat) : null,
       hint: me && me.hole.length === 2 ? handHint(me.hole, this.board) : "",
       summary: this.phase === "showdown" ? this.lastSummary : null,
+      streetHeld: this.streetHeld,
     };
   }
 }

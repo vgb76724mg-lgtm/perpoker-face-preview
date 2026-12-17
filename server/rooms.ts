@@ -5,8 +5,18 @@ import { PokerTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType } from "./p
 import { decide, HIGH_ROLLERS, PERSONALITY, pickLine, Personality } from "./poker/bots.js";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-const BOT_DELAY = Number(process.env.PF_BOT_DELAY_MS || 900);
-const DEAL_DELAY = Number(process.env.PF_DEAL_DELAY_MS || 4500);
+// v1.4 Game Speed dial. Relaxed is the new default (Gavin: "slightly slowing down the pace") so every bid can be watched flying into the pot.
+export type GameSpeed = "relaxed" | "normal" | "fast";
+export const SPEEDS: Record<GameSpeed, { bot: number; street: number; deal: number }> = {
+  relaxed: { bot: 1550, street: 1200, deal: 6000 },
+  normal: { bot: 950, street: 450, deal: 4500 },
+  fast: { bot: 500, street: 0, deal: 3200 },
+};
+const DEFAULT_SPEED: GameSpeed = (["relaxed", "normal", "fast"] as string[]).includes(String(process.env.PF_DEFAULT_SPEED)) ? (process.env.PF_DEFAULT_SPEED as GameSpeed) : "relaxed";
+// test hooks: env overrides keep automated E2E brisk
+const ENV_BOT = process.env.PF_BOT_DELAY_MS ? Number(process.env.PF_BOT_DELAY_MS) : null;
+const ENV_DEAL = process.env.PF_DEAL_DELAY_MS ? Number(process.env.PF_DEAL_DELAY_MS) : null;
+const ENV_STREET = process.env.PF_STREET_DELAY_MS ? Number(process.env.PF_STREET_DELAY_MS) : null;
 const rooms = new Map<string, Room>();
 
 interface Client { ws: WebSocket; playerId: string | null; role: "player" | "tv" | "spectator"; name: string; room: Room | null; isHost: boolean }
@@ -43,10 +53,14 @@ class Room {
   emojis = new Map<number, { id: number; emoji: string; at: number }[]>();
   emojiLast = new Map<string, number>();
   code = newCode(); table = new PokerTable(); clients = new Set<Client>();
+  speed: GameSpeed = DEFAULT_SPEED; streetTimer: NodeJS.Timeout | null = null;
   autoDeal: boolean; botTimer: NodeJS.Timeout | null = null; dealTimer: NodeJS.Timeout | null = null; idleTimer: NodeJS.Timeout | null = null;
   chat: { from: string; text: string; at: number; emote?: boolean }[] = [];
   emittedEvents = 0; lastBanter = new Map<string, number>(); lastAnyBanter = 0; handSeen = 0;
-  constructor(public mode: Mode) { this.autoDeal = mode === "solo"; rooms.set(this.code, this); }
+  constructor(public mode: Mode) { this.autoDeal = mode === "solo"; this.table.deferStreets = true; rooms.set(this.code, this); }
+  botDelay() { return ENV_BOT ?? SPEEDS[this.speed].bot; }
+  streetDelay() { return ENV_STREET ?? SPEEDS[this.speed].street; }
+  dealDelay() { return ENV_DEAL ?? SPEEDS[this.speed].deal; }
 
   addBots(count: number) {
     let added = 0;
@@ -74,7 +88,7 @@ class Room {
   broadcast() {
     for (const c of this.clients) {
       const view = this.table.view(c.role === "player" ? c.playerId : null);
-      send(c, { t: "state", state: view, room: { code: this.code, mode: this.mode, autoDeal: this.autoDeal, isHost: this.isHostAction(c), role: c.role, playerId: c.playerId, humans: this.table.players().filter((p) => !p.isBot).length, bots: this.table.players().filter((p) => p.isBot).length, freeSeats: this.table.seats.filter((s) => !s).length, emojiOn: this.emojiOn, emojiMax: this.emojiMax } });
+      send(c, { t: "state", state: view, room: { code: this.code, mode: this.mode, autoDeal: this.autoDeal, isHost: this.isHostAction(c), role: c.role, playerId: c.playerId, humans: this.table.players().filter((p) => !p.isBot).length, bots: this.table.players().filter((p) => p.isBot).length, freeSeats: this.table.seats.filter((s) => !s).length, emojiOn: this.emojiOn, emojiMax: this.emojiMax, speed: this.speed } });
     }
   }
   sendAll(msg: unknown) { for (const c of this.clients) send(c, msg); }
@@ -102,6 +116,14 @@ class Room {
   afterChange() {
     this.flushEvents();
     const t = this.table;
+    if (t.streetHeld) { // v1.4: bets stay on the felt for a readable beat, then sweep into the pot as the next street / showdown lands
+      this.broadcast();
+      if (!this.streetTimer) this.streetTimer = setTimeout(() => {
+        this.streetTimer = null;
+        if (t.streetHeld) { t.releaseStreet(); this.afterChange(); }
+      }, this.streetDelay());
+      return;
+    }
     if (t.phase === "showdown" && this.handSeen !== t.handNo) {
       this.handSeen = t.handNo;
       const s = t.lastSummary!;
@@ -118,7 +140,7 @@ class Room {
     this.scheduleBot();
   }
 
-  scheduleDeal(delay = DEAL_DELAY) {
+  scheduleDeal(delay = this.dealDelay()) {
     if (this.dealTimer) clearTimeout(this.dealTimer);
     this.dealTimer = setTimeout(() => { this.dealTimer = null; this.startHand(); }, delay);
   }
@@ -148,7 +170,7 @@ class Room {
         const pers = PERSONALITY[p.botKey!];
         if (d.lineKind) this.banter(pers, d.lineKind, d.lineKind === "allin");
         this.afterChange();
-      }, Math.round(BOT_DELAY * (0.7 + Math.random() * 0.8)));
+      }, Math.round(this.botDelay() * (0.85 + Math.random() * 0.3)));
     } else if (!p.connected) {
       const seat = t.toAct;
       this.botTimer = setTimeout(() => { this.botTimer = null; if (t.toAct === seat && t.inProgress()) { t.act(seat, t.legal(seat).canCheck ? "check" : "fold"); this.afterChange(); } else this.scheduleBot(); }, 4000);
@@ -180,6 +202,7 @@ class Room {
           if (!t.inProgress()) { for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; } }
           this.sendAll({ t: "chat", from: "Dealer", text: "Starting stack set to " + t.startingStack.toLocaleString() + " Acid Chips (blinds " + t.smallBlind + "/" + t.bigBlind + ")" + (t.inProgress() ? " — applies from the next new game." : "."), at: Date.now() });
         }
+        if (m.speed === "relaxed" || m.speed === "normal" || m.speed === "fast") this.speed = m.speed; // v1.4 Game Speed
         if (typeof m.emojiOn === "boolean") { this.emojiOn = m.emojiOn; if (!this.emojiOn) { this.emojis.clear(); this.sendAll({ t: "emojiClear" }); } }
         if (m.emojiMax === 1 || m.emojiMax === 2) { this.emojiMax = m.emojiMax; for (const [, l] of this.emojis) while (l.length > this.emojiMax) l.shift(); for (const [s, l] of this.emojis) this.sendAll({ t: "emojiSeat", seat: s, items: l }); }
         this.broadcast(); return;
@@ -188,6 +211,8 @@ class Room {
         if (t.inProgress()) { t.phase = "waiting"; for (const p of t.players()) { p.stack += p.committed; p.committed = 0; p.bet = 0; } }
         const base = STACK_PRESETS[t.startingStack];
         for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; p.inHand = false; p.hole = []; p.lastAction = null; p.folded = false; p.allIn = false; }
+        if (this.streetTimer) { clearTimeout(this.streetTimer); this.streetTimer = null; }
+        t.streetHeld = false;
         t.board = []; t.phase = "waiting"; t.toAct = -1; t.handNo = 0; t.smallBlind = base ? base.sb : 25; t.bigBlind = base ? base.bb : 50; t.lastSummary = null; this.handSeen = 0;
         this.sendAll({ t: "chat", from: "Dealer", text: "New game! Everyone back to " + t.startingStack.toLocaleString() + " free play-money Acid Chips.", at: Date.now() });
         this.broadcast(); if (this.autoDeal) this.scheduleDeal(1500); return;
@@ -234,7 +259,7 @@ class Room {
     if (this.clients.size === 0) this.idleTimer = setTimeout(() => this.destroy(), 10 * 60 * 1000);
     else { this.broadcast(); this.scheduleBot(); }
   }
-  destroy() { for (const tm of [this.botTimer, this.dealTimer, this.idleTimer]) if (tm) clearTimeout(tm); rooms.delete(this.code); }
+  destroy() { for (const tm of [this.botTimer, this.dealTimer, this.idleTimer, this.streetTimer]) if (tm) clearTimeout(tm); rooms.delete(this.code); }
 }
 
 export function attach(ws: WebSocket) {
