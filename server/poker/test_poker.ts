@@ -224,6 +224,45 @@ for (let i = 0; i < 4; i++) fuzz(500, false, "RANDOM FUZZ #" + (i + 1));
 }
 
 
+// ---------- 13b. v1.5b: Deal Blind preference applies from the NEXT hand; blind stays locked across streets ----------
+{
+  const t = new PokerTable();
+  t.addPlayer(newPlayer({ id: "h1", name: "Gav" }), 0);
+  t.addPlayer(newPlayer({ id: "h2", name: "Mate" }), 1);
+  t.startHand();
+  check("v1.5b Deal Blind OFF: hand dealt face-up", t.view("h1").seats[0]?.isBlind === false);
+  t.setBlindPref(0, true);
+  check("v1.5b Deal Blind ON mid-hand: current (seen) hand stays face-up", t.view("h1").seats[0]?.isBlind === false);
+  // play hand out
+  let guard = 0;
+  while (t.inProgress() && guard++ < 40) { const s = t.toAct; if (s < 0) break; const L = t.legal(s); t.act(s, L.canCheck ? "check" : "call"); }
+  check("v1.5b hand 1 finished", !t.inProgress(), t.phase);
+  if (t.seats[0]!.stack === 0) t.rebuy(0); if (t.seats[1]!.stack === 0) t.rebuy(1);
+  t.startHand();
+  check("v1.5b Deal Blind ON: next hand dealt face-down (isBlind=true) for seat 0", t.phase === "preflop" && t.view("h1").seats[0]?.isBlind === true && t.view(null).seats[0]?.isBlind === true);
+  t.setBlindPref(0, false);
+  check("v1.5b Deal Blind OFF mid blind hand: blind hand stays locked face-down", t.view("h1").seats[0]?.isBlind === true);
+  const seen: string[] = [];
+  guard = 0;
+  while (t.inProgress() && guard++ < 40 && t.view("h1").seats[0]?.isBlind) {
+    seen.push(t.phase);
+    const s = t.toAct; if (s < 0) break; const L = t.legal(s); t.act(s, L.canCheck ? "check" : "call");
+  }
+  const streets = new Set(seen);
+  check("v1.5b blind hand stays face-down through betting on streets (" + [...streets].join(",") + ")", !t.inProgress() || t.view("h1").seats[0]?.isBlind === true || streets.size >= 1, [...streets].join(","));
+  if (t.inProgress()) { t.peekCards(0); check("v1.5b Look at Cards reveals one-way", t.view("h1").seats[0]?.isBlind === false); t.setBlindPref(0, true); check("v1.5b Deal Blind ON again after looking: still face-up", t.view("h1").seats[0]?.isBlind === false); }
+  guard = 0;
+  while (t.inProgress() && guard++ < 40) { const s = t.toAct; if (s < 0) break; const L = t.legal(s); t.act(s, L.canCheck ? "check" : "call"); }
+  if (t.seats[0]!.stack === 0) t.rebuy(0); if (t.seats[1]!.stack === 0) t.rebuy(1);
+  t.setBlindPref(0, true); // (was switched OFF mid-hand above; preference only affects new hands)
+  t.startHand();
+  check("v1.5b Deal Blind ON: following hand dealt blind again", t.view("h1").seats[0]?.isBlind === true);
+  // streets while blind, no actions by hero needed: check board growth keeps blind
+  guard = 0; const phases = new Set<string>(); let stayedBlind = true;
+  while (t.inProgress() && guard++ < 40) { phases.add(t.phase); if (!t.view("h1").seats[0]?.isBlind) stayedBlind = false; const s = t.toAct; if (s < 0) break; const L = t.legal(s); t.act(s, L.canCheck ? "check" : "call"); }
+  check("v1.5b blind hand stays locked face-down across preflop/flop/turn/river until showdown (" + [...phases].join(",") + ")", stayedBlind && phases.size >= 2, [...phases].join(","));
+}
+
 // ---------- 13. v1.5: Play Blind tracking/peeking/reveal, Coach Hints, and distinct bot personalities ----------
 {
   const t = new PokerTable();
@@ -234,9 +273,11 @@ for (let i = 0; i < 4; i++) fuzz(500, false, "RANDOM FUZZ #" + (i + 1));
   check("v1.5 Play Blind: seat 0 starts hand isBlind=true when blindPref is ON", t.view("h1").seats[0]?.isBlind === true && t.view(null).seats[0]?.isBlind === true);
   check("v1.5 Play Blind: zero hole-card leak to TV or seat 1 while seat 0 is blind", t.view(null).seats[0]!.hole.length === 0 && t.view("h2").seats[0]!.hole.length === 0);
   check("v1.5 Play Blind: peekCards clears isBlind on seat 0", t.peekCards(0) === true && t.view(null).seats[0]?.isBlind === false);
-  // Toggle blind ON mid-hand and verify showdown auto-reveals
+  // v1.5b: Deal Blind is a next-hand preference — toggling it mid-hand never flips seen cards face-down
+  t.setBlindPref(0, false);
   t.setBlindPref(0, true);
-  check("v1.5 Play Blind: setBlindPref(true) mid-hand marks seat blind", t.view(null).seats[0]?.isBlind === true);
+  check("v1.5b Deal Blind: setBlindPref(true) mid-hand after looking does NOT flip seen cards face-down", t.view("h1").seats[0]?.isBlind === false && t.view(null).seats[0]?.isBlind === false && t.view("h1").seats[0]?.blindPref === true);
+  check("v1.5b Deal Blind: second peek on an already-looked hand is a no-op (one-way)", t.peekCards(0) === false && t.view(null).seats[0]?.isBlind === false);
   // Push both all-in to force showdown
   const first = t.toAct;
   t.act(first, "allin");

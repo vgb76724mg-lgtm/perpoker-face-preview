@@ -302,13 +302,13 @@ export class PokerTable {
     return true;
   }
 
-  /** v1.5: toggle Play Blind preference (and immediately apply on current active hand if turning on/off). */
+  /** v1.5b Deal Blind: preference for NEW hands only. Toggling it never changes the current hand's
+   *  cards (never flips already-seen cards face-down, and never reveals a blind hand). A blind hand
+   *  is only revealed one-way by peekCards ("Look at Cards"), or at showdown. */
   setBlindPref(seat: number, on: boolean): boolean {
     const p = this.seats[seat];
     if (!p) return false;
     p.blindPref = on;
-    if (on && p.inHand && !p.folded && this.phase !== "showdown") p.isBlind = true;
-    else if (!on) p.isBlind = false;
     return true;
   }
 

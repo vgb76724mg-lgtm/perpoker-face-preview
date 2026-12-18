@@ -583,20 +583,75 @@ try {
     const themeAttr = await dp15.getAttribute('[data-testid="play-screen"]', "data-theme");
     check("v1.5 Cosy Pub Hearth default theme renders fireplace & Itch on desktop /play", hasHearth && hasItch && themeAttr === "pub", JSON.stringify({ hasHearth, hasItch, themeAttr }));
 
-    // Toggle Play Blind ON -> hero cards face-down + 🙈 BLIND badge visible
+    // v1.5b: pressing Deal Blind mid-hand after cards are seen must NOT flip them face-down
+    const heroBlind = async (pg) => pg.getAttribute('[data-testid="hero-cards"]', "data-blind");
+    const blindBefore = await heroBlind(dp15);
+    const blindLabel0 = (await dp15.locator('[data-testid="btn-play-blind"]').innerText()).trim();
     await dp15.click('[data-testid="btn-play-blind"]');
+    await sleep(400);
+    const midBlind = await heroBlind(dp15);
+    const midPeek = await dp15.locator('[data-testid="btn-peek"]').count();
+    const midHint = (await dp15.locator('[data-testid="blind-next-hint"]').count()) ? (await dp15.locator('[data-testid="blind-next-hint"]').innerText()).trim() : "";
+    const blindLabel1 = (await dp15.locator('[data-testid="btn-play-blind"]').innerText()).trim();
+    check("v1.5b Deal Blind ON mid-hand after cards seen: current cards stay face-up, no Look button, hint 'Next hand dealt blind'", blindBefore === "0" && midBlind === "0" && midPeek === 0 && midHint === "Next hand dealt blind" && blindLabel1 === "🙈 Deal Blind: ON", JSON.stringify({ blindBefore, midBlind, midPeek, midHint, blindLabel0, blindLabel1 }));
+    // Play passively until the next hand is dealt
+    const playPassiveUntil = async (pg, done, maxMs) => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < maxMs) {
+        if (await done()) return true;
+        for (const id of ["btn-rebuy", "btn-check", "btn-call", "btn-deal"]) {
+          const b = pg.locator('[data-testid="' + id + '"]');
+          if (await b.count() && await b.first().isVisible().catch(() => false)) { await b.first().click({ timeout: 1000 }).catch(() => {}); break; }
+        }
+        await sleep(250);
+      }
+      return await done();
+    };
+    const gotBlindDeal = await playPassiveUntil(dp15, async () => (await heroBlind(dp15)) === "1", 60000);
     await sleep(300);
-    const isHeroBlind = await dp15.getAttribute('[data-testid="hero-cards"]', "data-blind");
-    const blindBadgeCount = await dp15.locator('[data-testid^="blind-badge-"]').count();
-    const peekBtnVisible = await dp15.locator('[data-testid="btn-peek"]').isVisible();
-    check("v1.5 Play Blind on /play: hero cards face-down + 🙈 BLIND badge + 👀 Peek button", isHeroBlind === "1" && blindBadgeCount >= 1 && peekBtnVisible, JSON.stringify({ isHeroBlind, blindBadgeCount, peekBtnVisible }));
+    const nbBadge = await dp15.locator('[data-testid^="blind-badge-"]').count();
+    const nbPeek = await dp15.locator('[data-testid="btn-peek"]').count();
+    const nbPeekTxt = nbPeek ? (await dp15.locator('[data-testid="btn-peek"]').innerText()).trim() : "";
+    const heroFaces = await dp15.locator('[data-testid="hero-cards"] .card:not(.back), [data-testid="hero-cards"] img').count().catch(() => -1);
+    check("v1.5b new hand with Deal Blind ON: hero cards dealt face-down + 🙈 BLIND badge + '👀 Look at Cards' button", gotBlindDeal && nbBadge >= 1 && nbPeek === 1 && nbPeekTxt.includes("Look at Cards"), JSON.stringify({ gotBlindDeal, nbBadge, nbPeek, nbPeekTxt }));
     await dp15.screenshot({ path: SHOTS + "v15_desk_pub_blind.png" });
+    // Bet/advance streets while blind: cards must stay face-down until showdown or Look
+    let heroActs = 0, badFlip = 0, samples = 0; const boardsSeen = new Set();
+    const statusTxt = async () => (await dp15.locator('.status').count()) ? await dp15.locator('.status').first().innerText() : "";
+    for (let k = 0; k < 40; k++) {
+      if ((await heroBlind(dp15)) !== "1") break;
+      boardsSeen.add(await dp15.locator(".card.community, .board .card").count().catch(() => 0));
+      const bar = dp15.locator('[data-testid="action-bar"]');
+      if (await bar.count()) { for (const id of ["btn-check", "btn-call"]) { const b = dp15.locator('[data-testid="' + id + '"]'); if (await b.count()) { await b.first().click({ timeout: 1000 }).catch(() => {}); heroActs++; break; } } }
+      await sleep(350);
+      // sample: still in a live hand (Look button still offered) => must still be face-down
+      if ((await dp15.locator('[data-testid="btn-peek"]').count()) === 1) { samples++; if ((await heroBlind(dp15)) !== "1") badFlip++; }
+      if (/wins/.test(await statusTxt())) break;
+    }
+    const stillBlindAfterBets = (await heroBlind(dp15)) === "1";
+    check("v1.5b blind hand: hero betting (check/call) keeps cards locked face-down while the hand is live", badFlip === 0 && (heroActs >= 1 || samples >= 1), JSON.stringify({ heroActs, samples, badFlip, stillBlindAfterBets }));
 
-    // Click 👀 Peek -> flips cards face-up
-    await dp15.click('[data-testid="btn-peek"]');
-    await sleep(250);
-    const afterPeek = await dp15.getAttribute('[data-testid="hero-cards"]', "data-blind");
-    check("v1.5 Play Blind: tapping 👀 Peek reveals hero cards", afterPeek === "0", "afterPeek=" + afterPeek);
+    // Look at Cards: one-way reveal
+    if (stillBlindAfterBets) await dp15.click('[data-testid="btn-peek"]');
+    else { await playPassiveUntil(dp15, async () => (await heroBlind(dp15)) === "1", 40000); await dp15.click('[data-testid="btn-peek"]'); }
+    await sleep(350);
+    const afterLook = await heroBlind(dp15);
+    const lookGone = (await dp15.locator('[data-testid="btn-peek"]').count()) === 0;
+    const heroBadgeGone = (await dp15.locator('[data-testid="blind-badge-' + (await dp15.getAttribute('[data-testid="hero-cards"]', "data-seat").catch(() => "")) + '"]').count());
+    check("v1.5b 👀 Look at Cards reveals one-way: cards face-up + Look button removed", afterLook === "0" && lookGone, JSON.stringify({ afterLook, lookGone }));
+    // Pressing Deal Blind again (OFF then ON) must not flip revealed cards back
+    await dp15.click('[data-testid="btn-play-blind"]'); await sleep(300);
+    const afterOff = await heroBlind(dp15);
+    await dp15.click('[data-testid="btn-play-blind"]'); await sleep(300);
+    const afterOn = await heroBlind(dp15);
+    const peekBack = await dp15.locator('[data-testid="btn-peek"]').count();
+    check("v1.5b after looking: pressing Deal Blind OFF/ON again does NOT flip cards back face-down", afterOff === "0" && afterOn === "0" && peekBack === 0, JSON.stringify({ afterOff, afterOn, peekBack }));
+    // Tapping the face-down cards also reveals (fresh blind hand)
+    const gotBlind2 = await playPassiveUntil(dp15, async () => (await heroBlind(dp15)) === "1", 60000);
+    if (gotBlind2) { await dp15.click('[data-testid="hero-cards"]'); await sleep(350); }
+    const tapReveal = await heroBlind(dp15);
+    check("v1.5b next blind hand: tapping face-down hero cards reveals them one-way", gotBlind2 && tapReveal === "0" && (await dp15.locator('[data-testid="btn-peek"]').count()) === 0, JSON.stringify({ gotBlind2, tapReveal }));
+    await dp15.click('[data-testid="btn-play-blind"]'); await sleep(200); // back OFF for later checks
 
     // Check '?' Hand Rankings Cheat Sheet modal
     await dp15.click('[data-testid="btn-cheat-sheet"]');
@@ -629,6 +684,10 @@ try {
     await mp15.waitForSelector('[data-testid="poker-table"]', { timeout: 15000 });
     await sleep(900);
     await mp15.click('[data-testid="btn-play-blind"]');
+    await sleep(300);
+    const mobMidBlind = await mp15.getAttribute('[data-testid="hero-cards"]', "data-blind");
+    check("v1.5b Mobile: Deal Blind ON mid-hand keeps current cards face-up", mobMidBlind === "0", "mobMidBlind=" + mobMidBlind);
+    { const t0 = Date.now(); while (Date.now() - t0 < 60000 && (await mp15.getAttribute('[data-testid="hero-cards"]', "data-blind")) !== "1") { for (const id of ["btn-rebuy", "btn-check", "btn-call", "btn-deal"]) { const b = mp15.locator('[data-testid="' + id + '"]'); if (await b.count() && await b.first().isVisible().catch(() => false)) { await b.first().click({ timeout: 1000 }).catch(() => {}); break; } } await sleep(250); } }
     await sleep(300);
     const mobGeom15 = await mp15.evaluate(() => {
       const vw = window.innerWidth;

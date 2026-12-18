@@ -134,7 +134,7 @@ export function FuseBoardPanel({
         {onToggleBlind && (
           <label className="fuse-sw">
             <input type="checkbox" checked={!!blindOn} data-testid="fuse-play-blind" onChange={(e) => onToggleBlind(e.target.checked)} />
-            <span>🙈 Play Blind</span>
+            <span>🙈 Deal Blind (next hands)</span>
           </label>
         )}
       </div>

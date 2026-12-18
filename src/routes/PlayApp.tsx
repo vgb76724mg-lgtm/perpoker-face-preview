@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePoker, savedName, saveName, type Hello } from "../lib/socket";
 import { PokerTableView } from "../components/Table";
 import { ActionBar } from "../components/ActionBar";
@@ -68,14 +68,25 @@ function Game({ hello }: { hello: Hello }) {
   useEffect(() => { if (seated) send({ t: "avatar", avatar: profileToAvatar(loadProfile()) }); }, [seated, send]);
   const [showChat, setShowChat] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [blindHint, setBlindHint] = useState<string | null>(null);
+  const blindHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fuse = useFuseBoard();
   if (fatal) return <div className="lobby"><Logo size={32} /><p className="err">{fatal}</p><a className="big-btn" href="/play">Back to lobby</a></div>;
   if (!state || !room) return <div className="lobby"><Logo size={32} /><p>Shuffling up and dealing…</p></div>;
   const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
   const isBlind = !!(me?.isBlind && me.inHand && !me.folded && state.phase !== "showdown");
-  const blindPref = !!(me?.blindPref || isBlind);
+  // v1.5b: "Deal Blind" is a preference for NEW hands only; it never flips the current hand's cards.
+  const blindPref = !!me?.blindPref;
+  const handActive = !!me && me.inHand && state.phase !== "waiting" && state.phase !== "showdown";
+  const canLook = isBlind && !!me && !me.folded && me.holeCount > 0;
   const coachTip = fuse.coachOn ? getCoachTip(state) : null;
-  const toggleBlind = (on: boolean) => { sfx.unlock(); send({ t: "setBlind", on }); };
+  const toggleBlind = (on: boolean) => {
+    sfx.unlock(); send({ t: "setBlind", on });
+    if (blindHintTimer.current) clearTimeout(blindHintTimer.current);
+    const msg = handActive && !isBlind ? (on ? "Next hand dealt blind" : "Next hand dealt face-up") : on ? "New hands dealt blind" : null;
+    setBlindHint(msg);
+    if (msg) blindHintTimer.current = setTimeout(() => setBlindHint(null), 2200);
+  };
   const peekNow = () => { sfx.unlock(); sfx.flick(); send({ t: "peekCards" }); };
   const inviteUrl = location.origin + "/play?room=" + room.code;
   return (
@@ -93,8 +104,9 @@ function Game({ hello }: { hello: Hello }) {
       <footer className="play-foot">
         {state.youSeat >= 0 && (
           <div className="play-helpers">
-            <button className={"blind-btn" + (blindPref ? " on" : "")} data-testid="btn-play-blind" onClick={() => toggleBlind(!blindPref)}>{blindPref ? "🙈 Blind: ON" : "🙈 Play Blind"}</button>
-            {isBlind && <button className="peek-btn" data-testid="btn-peek" onClick={peekNow}>👀 Peek</button>}
+            <button className={"blind-btn" + (blindPref ? " on" : "")} data-testid="btn-play-blind" aria-pressed={blindPref} title="Deal new hands blind (applies from the next hand)" onClick={() => toggleBlind(!blindPref)}>{blindPref ? "🙈 Deal Blind: ON" : "🙈 Deal Blind: OFF"}</button>
+            {canLook && <button className="peek-btn" data-testid="btn-peek" onClick={peekNow}>👀 Look at Cards</button>}
+            {blindHint && <span className="blind-next-hint" data-testid="blind-next-hint">{blindHint}</span>}
             {coachTip && <div className={"coach-tip " + coachTip.tone} data-testid="coach-tip"><b>💡 {coachTip.badge}:</b> {coachTip.text}</div>}
           </div>
         )}
@@ -108,7 +120,7 @@ function Game({ hello }: { hello: Hello }) {
             {state.phase === "showdown" && <button className="big-btn small ghost" data-testid="btn-recap" onClick={async () => { setToast(await shareRecap(state)); setTimeout(() => setToast(null), 2500); }}>Share Hand Recap</button>}
           </div>
         )}
-        {state.legal && (isBlind ? <div className="hint-mini">🙈 Playing Blind — tap cards or 👀 Peek anytime</div> : state.hint ? <div className="hint-mini">🃏 {state.hint}</div> : null)}
+        {state.legal && (isBlind ? <div className="hint-mini">🙈 Playing Blind — tap cards or 👀 Look at Cards to reveal</div> : state.hint ? <div className="hint-mini">🃏 {state.hint}</div> : null)}
         <EmoteBar send={send} />
       </footer>
       {(error || toast) && <div className="toast">{error || toast}</div>}

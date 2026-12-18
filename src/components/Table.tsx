@@ -80,13 +80,13 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
             <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
               <div className={"seat-cards" + (isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 ? " blind-clickable" : "")}
                 onClick={isHero && p.isBlind && s.phase !== "showdown" && onPeek ? onPeek : undefined}
-                title={isHero && p.isBlind && s.phase !== "showdown" ? "Tap to peek at your cards" : undefined}
+                title={isHero && p.isBlind && s.phase !== "showdown" ? "Tap to look at your cards" : undefined}
                 data-testid={isHero ? "hero-cards" : undefined}
                 data-blind={isHero && p.isBlind && s.phase !== "showdown" ? "1" : "0"}>
                 {p.hole.length === 2 && (showHeroCards || !isHero) && !(isHero && p.isBlind && s.phase !== "showdown")
                   ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 48 : tall ? 34 : 38} className="deal-in" highlight={s.phase === "showdown" && winners.has(i) && !!s.summary?.revealed.find((rv) => rv.seat === i)?.best?.includes(c)} />)
                   : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : isHero ? 46 : tall ? 28 : 32} />) : null}
-                {isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 && <span className="peek-tap-tag">👀 Tap to Peek</span>}
+                {isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 && <span className="peek-tap-tag">👀 Look</span>}
               </div>
               <div className="seat-body">
                 <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 64 : isHero ? (tall ? 38 : 50) : (tall ? 32 : 42)} active={active} avatar={p.avatar} />

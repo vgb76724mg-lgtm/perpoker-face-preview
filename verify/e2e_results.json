@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-18T00:17:20.850Z",
-  "passed": 97,
-  "total": 97,
+  "at": "2026-12-18T01:46:00.302Z",
+  "passed": 102,
+  "total": 102,
   "results": [
     {
-      "n": "production server boots on free port 45779",
+      "n": "production server boots on free port 45017",
       "ok": true,
-      "d": "Perpoker Face (free play-money) listening on :45779"
+      "d": "Perpoker Face (free play-money) listening on :45017"
     },
     {
       "n": "/healthz reports realMoney:false",
@@ -49,14 +49,14 @@
       "d": "4"
     },
     {
-      "n": "/play: human acted (check/call/raise) 14 times incl. a raise",
+      "n": "/play: human acted (check/call/raise) 17 times incl. a raise",
       "ok": true,
-      "d": "actions=14"
+      "d": "actions=17"
     },
     {
       "n": "/play: reached showdown/hand result 3 times",
       "ok": true,
-      "d": "🏆 Old Bo wins 4,776 — Two Pair, Tens and Nines | 🏆 Old Bo wins 15,175 — Two Pair, Aces and Jacks | 🏆 Prichard wins 10,200 — Three of a Kind, Kings"
+      "d": "🏆 Old Bo wins 10,250 — Pair of Kings | 🏆 Old Bo wins 1,875 — Two Pair, Fives and Twos | 🏆 Old Bo wins 2,675 — Straight, Ten High"
     },
     {
       "n": "/play: mid-hand screenshot captured",
@@ -81,7 +81,7 @@
     {
       "n": "/tv shows 4-letter room code",
       "ok": true,
-      "d": "VABB"
+      "d": "TPKR"
     },
     {
       "n": "/tv shows 'Scan on your phone to get your private cards!'",
@@ -89,9 +89,9 @@
       "d": ""
     },
     {
-      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=VABB",
+      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=TPKR",
       "ok": true,
-      "d": "http://localhost:45779/hand?room=VABB"
+      "d": "http://localhost:45017/hand?room=TPKR"
     },
     {
       "n": "TV QR is big (>= 220px)",
@@ -136,12 +136,12 @@
     {
       "n": "phone receives its 2 private hole cards",
       "ok": true,
-      "d": "Qh Js"
+      "d": "9s Qs"
     },
     {
       "n": "TV hides ALL hole cards before showdown (0 face-up, backs shown)",
       "ok": true,
-      "d": "faceUp=0 backs=8"
+      "d": "faceUp=0 backs=10"
     },
     {
       "n": "phone CALL updates TV live",
@@ -151,7 +151,7 @@
     {
       "n": "phone RAISE updates TV live",
       "ok": true,
-      "d": "RAISE 300"
+      "d": "RAISE 550"
     },
     {
       "n": "phone FOLD updates TV live",
@@ -171,7 +171,7 @@
     {
       "n": "tapping 😊 instantly pops up the chat-style reaction pill (8 emojis)",
       "ok": true,
-      "d": "buttons=8 openMs=42"
+      "d": "buttons=8 openMs=58"
     },
     {
       "n": "reaction pill does not block the bottom-left corner-peek cards",
@@ -289,27 +289,27 @@
       "d": "saved=fast"
     },
     {
-      "n": "v1.4 /play: flying Acid Chip tosses appear for blinds/calls/bets/raises (9 seen)",
+      "n": "v1.4 /play: flying Acid Chip tosses appear for blinds/calls/bets/raises (23 seen)",
       "ok": true,
-      "d": "Old BoSB 25 | KarenBB 50 | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+150 BET | Old Bo+350 BET | KarenSB 25 | KimBB 50"
+      "d": "Old BoSB 25 | KarenBB 50 | Kim+50 CALL | Prichard+50 CALL | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+150 BET | Karen+600 RAISE"
     },
     {
       "n": "v1.4 tosses show the numeric bid amount + action (e.g. +50 CALL, SB 25)",
       "ok": true,
-      "d": "Old BoSB 25 | KarenBB 50 | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+150 BET | Old Bo+350 BET"
+      "d": "Old BoSB 25 | KarenBB 50 | Kim+50 CALL | Prichard+50 CALL | Gavin+50 CALL | Old Bo+25 CALL"
     },
     {
       "n": "v1.4 tosses move from the seat toward the centre pot",
       "ok": true,
-      "d": "9/9"
+      "d": "23/23"
     },
     {
       "n": "v1.4 tosses disappear cleanly afterwards (DOM cleaned up, no leaked chip elements)",
       "ok": true,
-      "d": "gone=9/9 maxLive=8"
+      "d": "gone=23/23 maxLive=8"
     },
     {
-      "n": "v1.4 street bets sweep into the pot when a street completes (33 sweep frames)",
+      "n": "v1.4 street bets sweep into the pot when a street completes (65 sweep frames)",
       "ok": true,
       "d": ""
     },
@@ -321,7 +321,7 @@
     {
       "n": "v1.4 chip layer holds no stale elements after animations finish (or only live ones)",
       "ok": true,
-      "d": "left=0"
+      "d": "left=8"
     },
     {
       "n": "v1.4 /play zero console/page errors",
@@ -331,7 +331,7 @@
     {
       "n": "v1.4 /play mobile 390x844: chip tosses render, no sideways scroll, zero errors",
       "ok": true,
-      "d": "{\"ok\":true,\"toss\":4}"
+      "d": "{\"ok\":true,\"toss\":2}"
     },
     {
       "n": "v1.4 /tv Host Controls has Game Speed dial, Relaxed default",
@@ -341,17 +341,17 @@
     {
       "n": "v1.4 /tv: chip tosses fly into the centre pot and disappear afterwards",
       "ok": true,
-      "d": "maxToss=5 gone=true"
+      "d": "maxToss=6 gone=true"
     },
     {
-      "n": "v1.4 /hand shows live bid ticker for other players' bids (3)",
+      "n": "v1.4 /hand shows live bid ticker for other players' bids (6)",
       "ok": true,
-      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Prichard called +50 · Pot 125"
+      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Macron called +50 · Pot 125 | 🪙 Old Bo bet +200 · Pot 450"
     },
     {
       "n": "v1.4 /hand ticker never shows own bids",
       "ok": true,
-      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Prichard called +50 · Pot 125"
+      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Macron called +50 · Pot 125 | 🪙 Old Bo bet +200 · Pot 450 | 🪙 Old Bo called +600 · Pot 2,650 | 🪙 Old Bo bet +2,250 · Pot 4,900"
     },
     {
       "n": "v1.4 /hand receives no other player's hole cards before showdown",
@@ -386,7 +386,7 @@
     {
       "n": "v1.4b 390x844 mobile: flying chip tosses seen and 0 overlaps with community cards",
       "ok": true,
-      "d": "seen=102 boardHits=0"
+      "d": "seen=58 boardHits=0"
     },
     {
       "n": "v1.4b 390x844 mobile: flying chip tosses have 0 overlaps with any seat nameplate (0)",
@@ -439,14 +439,34 @@
       "d": "{\"hasHearth\":true,\"hasItch\":true,\"themeAttr\":\"pub\"}"
     },
     {
-      "n": "v1.5 Play Blind on /play: hero cards face-down + 🙈 BLIND badge + 👀 Peek button",
+      "n": "v1.5b Deal Blind ON mid-hand after cards seen: current cards stay face-up, no Look button, hint 'Next hand dealt blind'",
       "ok": true,
-      "d": "{\"isHeroBlind\":\"1\",\"blindBadgeCount\":2,\"peekBtnVisible\":true}"
+      "d": "{\"blindBefore\":\"0\",\"midBlind\":\"0\",\"midPeek\":0,\"midHint\":\"Next hand dealt blind\",\"blindLabel0\":\"🙈 Deal Blind: OFF\",\"blindLabel1\":\"🙈 Deal Blind: ON\"}"
     },
     {
-      "n": "v1.5 Play Blind: tapping 👀 Peek reveals hero cards",
+      "n": "v1.5b new hand with Deal Blind ON: hero cards dealt face-down + 🙈 BLIND badge + '👀 Look at Cards' button",
       "ok": true,
-      "d": "afterPeek=0"
+      "d": "{\"gotBlindDeal\":true,\"nbBadge\":2,\"nbPeek\":1,\"nbPeekTxt\":\"👀 Look at Cards\"}"
+    },
+    {
+      "n": "v1.5b blind hand: hero betting (check/call) keeps cards locked face-down while the hand is live",
+      "ok": true,
+      "d": "{\"heroActs\":7,\"samples\":17,\"badFlip\":0,\"stillBlindAfterBets\":false}"
+    },
+    {
+      "n": "v1.5b 👀 Look at Cards reveals one-way: cards face-up + Look button removed",
+      "ok": true,
+      "d": "{\"afterLook\":\"0\",\"lookGone\":true}"
+    },
+    {
+      "n": "v1.5b after looking: pressing Deal Blind OFF/ON again does NOT flip cards back face-down",
+      "ok": true,
+      "d": "{\"afterOff\":\"0\",\"afterOn\":\"0\",\"peekBack\":0}"
+    },
+    {
+      "n": "v1.5b next blind hand: tapping face-down hero cards reveals them one-way",
+      "ok": true,
+      "d": "{\"gotBlind2\":true,\"tapReveal\":\"0\"}"
     },
     {
       "n": "v1.5 '?' Cheat Sheet modal lists Royal Flush through High Card",
@@ -464,9 +484,14 @@
       "d": ""
     },
     {
+      "n": "v1.5b Mobile: Deal Blind ON mid-hand keeps current cards face-up",
+      "ok": true,
+      "d": "mobMidBlind=0"
+    },
+    {
       "n": "v1.5 Mobile 390x844 /play: 0 overflow, pub hearth+Itch, Play Blind + 💡 Coach Hint visible",
       "ok": true,
-      "d": "{\"overflow\":false,\"coach\":\"💡 🙈 Blind: Big bet (300) facing you — bold call blind, or tap 👀 Peek first!\",\"hearth\":true,\"itch\":true}"
+      "d": "{\"overflow\":false,\"coach\":\"💡 🙈 Blind: Playing blind! Tap your cards anytime if you want a cheeky peek.\",\"hearth\":true,\"itch\":true}"
     },
     {
       "n": "v1.5 💡 Coach Hints toggle hides and restores coach tip cleanly",
