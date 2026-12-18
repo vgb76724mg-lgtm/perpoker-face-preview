@@ -13,7 +13,7 @@ export const STACK_PRESETS: Record<number, { sb: number; bb: number }> = { 1000:
 export interface Player {
   id: string; name: string; isBot: boolean; botKey?: string; avatar?: string;
   stack: number; bet: number; committed: number; hole: Card[];
-  inHand: boolean; folded: boolean; allIn: boolean; hasActed: boolean; actedRaiseCount: number;
+  inHand: boolean; folded: boolean; allIn: boolean; hasActed: boolean; actedRaiseCount: number; actedBetLevel: number;
   lastAction: string | null; sittingOut: boolean; busted: boolean; leaving: boolean; connected: boolean;
   rebuys: number;
   isBlind: boolean; blindPref: boolean;
@@ -58,7 +58,7 @@ export function computePots(contribs: { seat: number; committed: number; live: b
 
 export function newPlayer(p: { id: string; name: string; isBot?: boolean; botKey?: string; avatar?: string; stack?: number }): Player {
   return { id: p.id, name: p.name, isBot: !!p.isBot, botKey: p.botKey, avatar: p.avatar, stack: p.stack ?? STARTING_STACK, bet: 0, committed: 0, hole: [],
-    inHand: false, folded: false, allIn: false, hasActed: false, actedRaiseCount: 0, lastAction: null, sittingOut: false, busted: false, leaving: false, connected: true, rebuys: 0, isBlind: false, blindPref: false };
+    inHand: false, folded: false, allIn: false, hasActed: false, actedRaiseCount: 0, actedBetLevel: 0, lastAction: null, sittingOut: false, busted: false, leaving: false, connected: true, rebuys: 0, isBlind: false, blindPref: false };
 }
 
 export class PokerTable {
@@ -69,6 +69,10 @@ export class PokerTable {
   dealer = -1; sbSeat = -1; bbSeat = -1; toAct = -1;
   deck: Card[] = []; board: Card[] = [];
   currentBet = 0; minRaise = 0; fullRaiseCount = 0;
+  // TDA 47A: size of the last FULL bet or raise this street (starts at the big blind; short all-ins never change it).
+  lastFullBet = 0;
+  // TDA 34B: big blind seat of the previous hand (so going heads-up never makes anyone post the BB twice running).
+  lastBigBlindSeat = -1;
   handNo = 0; lastSummary: HandSummary | null = null; handEvents: HandEvent[] = []; log: string[] = [];
   rng: (n: number) => number = (n) => randomInt(n);
   turnStartedAt = 0;
@@ -121,7 +125,7 @@ export class PokerTable {
     // tidy up leavers and bust flags
     this.seats.forEach((p, i) => { if (p?.leaving) this.seats[i] = null; });
     for (const p of this.players()) {
-      Object.assign(p, { bet: 0, committed: 0, hole: [], folded: false, allIn: false, hasActed: false, actedRaiseCount: 0, lastAction: null, isBlind: false });
+      Object.assign(p, { bet: 0, committed: 0, hole: [], folded: false, allIn: false, hasActed: false, actedRaiseCount: 0, actedBetLevel: 0, lastAction: null, isBlind: false });
       if (p.stack <= 0) p.busted = true;
       p.inHand = !p.sittingOut && !p.busted && p.stack > 0;
     }
@@ -131,8 +135,15 @@ export class PokerTable {
     if (this.escalate && this.handNo > 1 && (this.handNo - 1) % this.escalateEvery === 0) { this.smallBlind *= 2; this.bigBlind *= 2; this.log.push("Blinds up! " + this.smallBlind + "/" + this.bigBlind); }
     this.handEvents = []; this.log = [];
     this.dealer = this.next(this.dealer, (p) => p.inHand);
-    if (inHand.length === 2) { this.sbSeat = this.dealer; this.bbSeat = this.next(this.dealer, (p) => p.inHand); }
+    if (inHand.length === 2) {
+      this.sbSeat = this.dealer; this.bbSeat = this.next(this.dealer, (p) => p.inHand);
+      // TDA 34B: starting heads-up play, adjust the button so nobody posts the big blind twice in a row.
+      if (this.lastBigBlindSeat >= 0 && this.bbSeat === this.lastBigBlindSeat) {
+        this.dealer = this.bbSeat; this.sbSeat = this.dealer; this.bbSeat = this.next(this.dealer, (p) => p.inHand);
+      }
+    }
     else { this.sbSeat = this.next(this.dealer, (p) => p.inHand); this.bbSeat = this.next(this.sbSeat, (p) => p.inHand); }
+    this.lastBigBlindSeat = this.bbSeat;
     this.shuffle(); this.board = [];
     for (let round = 0; round < 2; round++) { let s = this.dealer; for (let k = 0; k < inHand.length; k++) { s = this.next(s, (p) => p.inHand); this.seats[s]!.hole.push(this.deck.pop()!); } }
     // v1.5 Play Blind: honour human blindPref (/hand or /play Play Blind toggle) + occasional cheeky bot blind hand (~12% avg)
@@ -144,7 +155,7 @@ export class PokerTable {
     const sb = this.seats[this.sbSeat]!, bb = this.seats[this.bbSeat]!;
     this.put(sb, this.smallBlind); sb.lastAction = "SB " + sb.bet;
     this.put(bb, this.bigBlind); bb.lastAction = "BB " + bb.bet;
-    this.currentBet = this.bigBlind; this.minRaise = this.bigBlind; this.fullRaiseCount = 0;
+    this.currentBet = this.bigBlind; this.minRaise = this.bigBlind; this.fullRaiseCount = 0; this.lastFullBet = this.bigBlind;
     this.phase = "preflop";
     this.log.push("Hand #" + this.handNo + " — blinds " + this.smallBlind + "/" + this.bigBlind);
     const first = inHand.length === 2 ? this.sbSeat : this.next(this.bbSeat, (p) => p.inHand);
@@ -163,7 +174,9 @@ export class PokerTable {
     const owe = Math.max(0, this.currentBet - p.bet);
     const toCall = Math.min(owe, p.stack);
     const othersCanAct = this.live().some((o) => o !== p && !o.allIn);
-    const reopened = !p.hasActed || p.actedRaiseCount < this.fullRaiseCount;
+    // TDA 47A: a player who already acted may re-raise only if, since they last acted, the bet has grown by at least
+    // the last full bet/raise — including several short all-ins that add up to a full raise.
+    const reopened = !p.hasActed || this.currentBet - p.actedBetLevel >= this.lastFullBet;
     const canRaise = p.stack > owe && reopened && othersCanAct;
     const maxRaiseTo = p.bet + p.stack;
     return { toCall, canCheck: owe === 0, canCall: owe > 0, canRaise, minRaiseTo: Math.min(this.currentBet + this.minRaise, maxRaiseTo), maxRaiseTo, pot, currentBet: this.currentBet };
@@ -175,7 +188,7 @@ export class PokerTable {
     const p = this.seats[seat]!;
     const L = this.legal(seat);
     const potBefore = this.pot();
-    if (type === "check" && !L.canCheck) type = "call";
+    if (type === "check" && !L.canCheck) return { ok: false, error: "Cannot check — you must call, raise or fold" };
     if (type === "call" && L.canCheck) type = "check";
     if (type === "allin" && (!L.canRaise || p.bet + p.stack <= this.currentBet)) type = "call";
     if (type === "raise" && !L.canRaise) return { ok: false, error: "Raise not allowed" };
@@ -191,7 +204,7 @@ export class PokerTable {
         const wasBet = this.currentBet === 0;
         this.put(p, target - p.bet);
         const raiseSize = target - this.currentBet;
-        if (raiseSize >= this.minRaise) { this.minRaise = raiseSize; this.fullRaiseCount++; }
+        if (raiseSize >= this.minRaise) { this.minRaise = raiseSize; this.fullRaiseCount++; this.lastFullBet = raiseSize; }
         this.currentBet = Math.max(this.currentBet, target);
         p.lastAction = p.allIn ? "ALL-IN! " + target : (wasBet ? "BET " + target : "RAISE " + target);
         if (p.allIn) this.handEvents.push({ kind: "allin", seat, name: p.name });
@@ -199,7 +212,7 @@ export class PokerTable {
         break;
       }
     }
-    p.hasActed = true; p.actedRaiseCount = this.fullRaiseCount;
+    p.hasActed = true; p.actedRaiseCount = this.fullRaiseCount; p.actedBetLevel = this.currentBet;
     this.log.push(p.name + ": " + p.lastAction);
     this.advance(seat);
     return { ok: true };
@@ -236,7 +249,7 @@ export class PokerTable {
 
   private endStreet() {
     for (const p of this.players()) p.bet = 0;
-    this.currentBet = 0; this.minRaise = this.bigBlind; this.fullRaiseCount = 0;
+    this.currentBet = 0; this.minRaise = this.bigBlind; this.fullRaiseCount = 0; this.lastFullBet = this.bigBlind;
     const canAct = this.live().filter((p) => !p.allIn);
     if (this.phase === "river") { this.finishHand(); return; }
     if (canAct.length <= 1) { // run it out
@@ -245,7 +258,7 @@ export class PokerTable {
     }
     this.phase = this.phase === "preflop" ? "flop" : this.phase === "flop" ? "turn" : "river";
     this.dealBoard(this.phase === "flop" ? 3 : 1);
-    for (const p of this.players()) { p.hasActed = false; p.actedRaiseCount = 0; if (p.inHand && !p.folded && !p.allIn) p.lastAction = null; if (this.phase === "flop" && p.isBot && p.isBlind) p.isBlind = false; }
+    for (const p of this.players()) { p.hasActed = false; p.actedRaiseCount = 0; p.actedBetLevel = 0; if (p.inHand && !p.folded && !p.allIn) p.lastAction = null; if (this.phase === "flop" && p.isBot && p.isBlind) p.isBlind = false; }
     this.log.push(this.phase.toUpperCase() + ": " + this.board.join(" "));
     const n = this.next(this.dealer, (p) => this.needsAction(p));
     if (n >= 0) this.setTurn(n); else this.endStreet();

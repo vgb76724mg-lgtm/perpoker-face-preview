@@ -314,5 +314,163 @@ for (let i = 0; i < 4; i++) fuzz(500, false, "RANDOM FUZZ #" + (i + 1));
   check("v1.5 Bots: Karen tightly folds 7-2 offsuit facing a raise", kd.type === "fold", JSON.stringify(kd));
 }
 
+// ---------- v1.6 official Texas Hold'em rules fixes (TDA 2024) ----------
+function tdaTable(stacks: number[], sb = 50, bb = 100) {
+  const t = new PokerTable();
+  stacks.forEach((s, i) => t.addPlayer(newPlayer({ id: "p" + i, name: "P" + i, stack: s }), i));
+  t.smallBlind = sb; t.bigBlind = bb;
+  return t;
+}
+const rel = (t: PokerTable) => { while (t.streetHeld) t.releaseStreet(); };
+function limpToFlop(t: PokerTable) { let g = 0; while (t.phase === "preflop" && g++ < 20) { const s = t.toAct; t.act(s, t.legal(s).canCheck ? "check" : "call"); rel(t); } }
+function foldOut(t: PokerTable) { let g = 0; while (t.inProgress() && g++ < 30) { const s = t.toAct; if (s < 0) { rel(t); continue; } t.act(s, "fold"); rel(t); } }
+// TDA 47 Example 1: NLHE blinds 50-100. 5-handed, dealer seat 0 -> post-flop order 1(A) 2(B) 3(C) 4(D) 0(E).
+function tdaExample1() {
+  const t = tdaTable([5000, 5000, 225, 5000, 300]);
+  t.startHand();
+  limpToFlop(t);
+  const setup = { phase: t.phase, first: t.toAct, bStack: t.seats[2]!.stack, dStack: t.seats[4]!.stack };
+  t.act(1, "raise", 100);            // A opens for the 100 minimum
+  t.act(2, "allin");                // B all-in for 125 total (+25, short)
+  const bBet = t.seats[2]!.bet;
+  t.act(3, "call");                 // C calls 125
+  t.act(4, "allin");                // D all-in for 200 total (+75, short)
+  const dBet = t.seats[4]!.bet;
+  t.act(0, "call");                 // E calls 200
+  return { t, setup, bBet, dBet };
+}
+{
+  const { t, setup, bBet, dBet } = tdaExample1();
+  check("TDA 47 Ex1 setup: flop, A=seat1 first, B has 125 & D has 200 behind", setup.phase === "flop" && setup.first === 1 && setup.bStack === 125 && setup.dStack === 200, JSON.stringify(setup));
+  check("TDA 47 Ex1: B all-in 125, D all-in 200", bBet === 125 && dBet === 200 && t.currentBet === 200, bBet + "/" + dBet + "/" + t.currentBet);
+  check("TDA 47 Ex1: action returns to A", t.toAct === 1 && t.phase === "flop", "toAct " + t.toAct);
+  const LA = t.legal(1);
+  check("TDA 47 Ex1: cumulative short all-ins (+25 +75 = 100 full raise) REOPEN betting for A", LA.canRaise, JSON.stringify(LA));
+  check("TDA 47 Ex1: A faces 100 to call", LA.toCall === 100, String(LA.toCall));
+  check("TDA 47 Ex1: min re-raise is the last full bet (100) -> raise to at least 300", LA.minRaiseTo === 300, String(LA.minRaiseTo));
+  check("TDA 47 Ex1: lastFullBet still the 100 opening bet", t.lastFullBet === 100, String(t.lastFullBet));
+  // Example 1-A: A smooth calls; C faces only +75 -> not reopened
+  check("TDA 47 Ex1-A: A smooth calls 200", t.act(1, "call").ok);
+  check("TDA 47 Ex1-A: action on C", t.toAct === 3, "toAct " + t.toAct);
+  const LC = t.legal(3);
+  check("TDA 47 Ex1-A: C faces only a 75 increment (200 total)", LC.toCall === 75 && t.currentBet === 200, JSON.stringify(LC));
+  check("TDA 47 Ex1-A: C facing less than a full raise can NOT re-raise", !LC.canRaise, JSON.stringify(LC));
+  check("TDA 47 Ex1-A: C can still call or fold", LC.canCall && !LC.canCheck);
+  const cStack = t.seats[3]!.stack;
+  const bad = t.act(3, "raise", 400);
+  check("TDA 47 Ex1-A: C's re-raise attempt rejected cleanly, no chips moved", !bad.ok && /Raise not allowed/.test(bad.error || "") && t.seats[3]!.stack === cStack && t.toAct === 3, bad.error);
+  const jam = t.act(3, "allin");
+  check("TDA 47 Ex1-A: C's ALL-IN over a short raise is treated as a call (not a re-raise)", jam.ok && t.seats[3]!.committed === 300 && t.phase !== "flop" && t.lastFullBet === 100, JSON.stringify({ ok: jam.ok, committed: t.seats[3]!.committed, phase: t.phase }));
+}
+{
+  // Example 1-B: A raises the minimum to 300; C now faces +175 >= full raise -> reopened for C
+  const { t } = tdaExample1();
+  const rA = t.act(1, "raise", 300);
+  check("TDA 47 Ex1-B: A min re-raises to 300", rA.ok && t.currentBet === 300, JSON.stringify(rA));
+  check("TDA 47 Ex1-B: action on C", t.toAct === 3, "toAct " + t.toAct);
+  const LC = t.legal(3);
+  check("TDA 47 Ex1-B: C now facing +175 (>= full raise) CAN re-raise", LC.canRaise && LC.toCall === 175, JSON.stringify(LC));
+  check("TDA 47 Ex1-B: C min re-raise to 400", LC.minRaiseTo === 400 && t.act(3, "raise", 400).ok, String(LC.minRaiseTo));
+}
+{
+  // Single short all-in does not reopen (regression)
+  const t = tdaTable([5000, 5000, 5000, 5000, 250]);
+  t.startHand(); limpToFlop(t);
+  t.act(1, "raise", 100); t.act(2, "call"); t.act(3, "call");
+  t.act(4, "allin"); // D all-in 150 (+50 short)
+  t.act(0, "call");
+  check("TDA 47: single short all-in (150 over 100) does NOT reopen for A", t.toAct === 1 && !t.legal(1).canRaise, "toAct " + t.toAct + " " + JSON.stringify(t.legal(1)));
+  t.act(1, "call");
+  check("TDA 47: single short all-in does NOT reopen for B either", t.toAct === 2 && !t.legal(2).canRaise, "toAct " + t.toAct);
+}
+{
+  // Per-player deltas: A opens 100, B full-raises to 300, C all-in 360 (short). A faces +260 >= 200 -> reopened; B faces +60 -> not.
+  const t = tdaTable([5000, 5000, 5000, 460, 5000]);
+  t.startHand(); limpToFlop(t);
+  t.act(1, "raise", 100); t.act(2, "raise", 300); t.act(3, "allin"); t.act(4, "call"); t.act(0, "call");
+  check("TDA 47 per-player: C short all-in 360", t.seats[3]!.bet === 360 && t.currentBet === 360, String(t.currentBet));
+  check("TDA 47 per-player: A (acted vs 100) facing 360 = +260 >= last full raise 200 -> reopened", t.toAct === 1 && t.legal(1).canRaise, "toAct " + t.toAct + " " + JSON.stringify(t.legal(1)));
+  t.act(1, "call");
+  check("TDA 47 per-player: B (raised to 300) facing 360 = +60 < 200 -> NOT reopened", t.toAct === 2 && !t.legal(2).canRaise, "toAct " + t.toAct + " " + JSON.stringify(t.legal(2)));
+}
+{
+  // Pre-flop: BB option is intact when limped to; BB who has acted only vs shorts below a full raise cannot re-raise
+  const t = tdaTable([5000, 5000, 5000, 5000]);
+  t.startHand(); // dealer 0 SB1 BB2, UTG 3
+  t.act(3, "call"); t.act(0, "call"); t.act(1, "call");
+  check("BB option: limped pot, BB can raise", t.toAct === 2 && t.legal(2).canRaise, "toAct " + t.toAct);
+}
+{
+  // Street reset: short all-ins on one street must not leak reopening state to the next street
+  const t = tdaTable([5000, 5000, 5000]);
+  t.startHand(); limpToFlop(t);
+  while (t.phase === "flop") { const s = t.toAct; t.act(s, "check"); rel(t); }
+  check("TDA 47 street reset: turn starts with lastFullBet = BB and actedBetLevel 0", t.phase === "turn" && t.lastFullBet === 100 && t.players().every((p) => p.actedBetLevel === 0 && !p.hasActed), t.phase + " " + t.lastFullBet);
+}
+
+// TDA 34B (task: 36C): 3 players -> seat 2 busts -> heads-up, nobody posts the BB twice running
+{
+  const t = tdaTable([1000, 1000, 60], 10, 20);
+  t.dealer = 2; t.startHand(); // dealer 0, SB 1, BB 2
+  check("TDA 34B setup: hand 1 dealer 0, SB 1, BB 2", t.dealer === 0 && t.sbSeat === 1 && t.bbSeat === 2, [t.dealer, t.sbSeat, t.bbSeat].join());
+  foldOut(t);
+  t.startHand(); // dealer 1, SB 2, BB 0
+  check("TDA 34B setup: hand 2 dealer 1, SB 2, BB 0", t.dealer === 1 && t.sbSeat === 2 && t.bbSeat === 0, [t.dealer, t.sbSeat, t.bbSeat].join());
+  foldOut(t);
+  t.startHand(); // dealer 2, SB 0, BB 1
+  check("TDA 34B setup: hand 3 dealer 2, SB 0, BB 1", t.dealer === 2 && t.sbSeat === 0 && t.bbSeat === 1, [t.dealer, t.sbSeat, t.bbSeat].join());
+  // seat 2 goes all-in and busts (rigged: seat 2 holds the worst hand)
+  rig(t, { 0: "Ac Ad", 1: "Kc Kd", 2: "7c 2d" }, "Ah Kh Qs 4d 9c");
+  t.act(2, "allin"); t.act(0, "call"); t.act(1, "call");
+  let g = 0; while (t.inProgress() && g++ < 20) { const s = t.toAct; if (s < 0) { rel(t); continue; } t.act(s, t.legal(s).canCheck ? "check" : "call"); rel(t); }
+  check("TDA 34B: seat 2 busted out of hand 3", t.phase === "showdown" && t.seats[2]!.stack === 0, t.seats.map((p) => p?.stack).join());
+  t.startHand();
+  check("TDA 34B: 3 -> heads-up, seat 1 does NOT post the BB twice running", t.bbSeat !== 1, "dealer " + t.dealer + " sb " + t.sbSeat + " bb " + t.bbSeat);
+  check("TDA 34B: button adjusted to seat 1 (SB/button), seat 0 posts BB", t.dealer === 1 && t.sbSeat === 1 && t.bbSeat === 0, [t.dealer, t.sbSeat, t.bbSeat].join());
+  check("TDA 34B: heads-up SB/button acts first pre-flop", t.toAct === 1, "toAct " + t.toAct);
+  const bbs = [t.bbSeat];
+  for (let i = 0; i < 4; i++) { foldOut(t); t.startHand(); bbs.push(t.bbSeat); }
+  check("TDA 34B: heads-up BB keeps alternating afterwards (never twice running)", bbs.every((b, i) => i === 0 || b !== bbs[i - 1]), bbs.join());
+}
+{
+  // Other 3 -> 2 case: previous BB busts; no adjustment needed, surviving players alternate normally
+  const t = tdaTable([1000, 1000, 30], 10, 20);
+  t.dealer = 2; t.startHand(); foldOut(t); // h1 D0 SB1 BB2
+  t.startHand(); // h2 D1 SB2 BB0
+  rig(t, { 0: "Ac Ad", 1: "Kc Kd", 2: "7c 2d" }, "Ah Kh Qs 4d 9c");
+  t.act(1, "raise", 60); t.act(2, "allin"); t.act(0, "call");
+  let g = 0; while (t.inProgress() && g++ < 20) { const s = t.toAct; if (s < 0) { rel(t); continue; } t.act(s, t.legal(s).canCheck ? "check" : "call"); rel(t); }
+  check("TDA 34B alt: seat 2 (SB) busted", t.seats[2]!.stack === 0, t.seats.map((p) => p?.stack).join());
+  t.startHand();
+  check("TDA 34B alt: heads-up after SB bust, BB not repeated (was seat 0)", t.bbSeat !== 0 && t.sbSeat !== t.bbSeat, [t.dealer, t.sbSeat, t.bbSeat].join());
+}
+{
+  // Normal heads-up alternation unchanged
+  const t = tdaTable([1000, 1000]);
+  t.startHand(); const first = [t.dealer, t.sbSeat, t.bbSeat].join();
+  foldOut(t); t.startHand(); const second = [t.dealer, t.sbSeat, t.bbSeat].join();
+  check("heads-up: button = SB, alternates each hand", first === "0,0,1" && second === "1,1,0", first + " | " + second);
+}
+
+// Illegal "check" while facing a bet is rejected (not silently turned into a call)
+{
+  const t = tdaTable([1000, 1000, 1000], 10, 20);
+  t.startHand(); // D0 SB1 BB2, UTG 0
+  const before = { stack: t.seats[0]!.stack, bet: t.seats[0]!.bet, pot: t.pot(), toAct: t.toAct };
+  const r = t.act(0, "check");
+  check("illegal check: UTG facing the BB cannot check -> rejected with error", !r.ok && /Cannot check/.test(r.error || ""), JSON.stringify(r));
+  check("illegal check: rejected check changes nothing (no silent call)", t.seats[0]!.stack === before.stack && t.seats[0]!.bet === before.bet && t.pot() === before.pot && t.toAct === 0 && !t.seats[0]!.hasActed, JSON.stringify({ stack: t.seats[0]!.stack, bet: t.seats[0]!.bet, toAct: t.toAct }));
+  check("illegal check: legal call still works afterwards", t.act(0, "call").ok && t.seats[0]!.bet === 20);
+  t.act(1, "call");
+  check("legal check: BB checks its option", t.toAct === 2 && t.act(2, "check").ok);
+  rel(t);
+  check("legal check: flop reached", t.phase === "flop");
+  t.act(t.toAct, "raise", 40);
+  const r2 = t.act(t.toAct, "check");
+  check("illegal check: post-flop facing a bet rejected too", !r2.ok && /Cannot check/.test(r2.error || ""), JSON.stringify(r2));
+  const r3 = t.act((t.toAct + 1) % 3, "check");
+  check("illegal check: out-of-turn check still 'Not your turn'", !r3.ok);
+}
+
 console.log("\n==== " + pass + " passed, " + fail + " failed ====");
 if (fail) { console.log(fails.join("\n")); process.exit(1); }
