@@ -3,6 +3,7 @@ import { sfx } from "../audio/sfx";
 import { voiceSlots, SLOTS, SLOT_LABEL, CHARACTERS, CHARACTER_LABEL } from "../audio/voiceSlots";
 import { setFourColour, useFourColour } from "./Card";
 import { FreeBadge, Logo } from "./Badge";
+import { CheatSheetButton } from "./CheatSheet";
 
 function useAudio() { const [, f] = useState(0); useEffect(() => sfx.subscribe(() => f((x) => x + 1)), []); return sfx.s; }
 function useVoice() { const [, f] = useState(0); useEffect(() => voiceSlots.subscribe(() => f((x) => x + 1)), []); return voiceSlots.cfg; }
@@ -46,7 +47,7 @@ export function TopBar({ right, settingsExtra }: { right?: ReactNode; settingsEx
     <header className="topbar">
       <Logo />
       <FreeBadge compact />
-      <div className="topbar-right">{right}<AudioControls /><button className="ibtn" onClick={() => setOpen(true)} title="Settings" data-testid="btn-settings">⚙️</button></div>
+      <div className="topbar-right">{right}<CheatSheetButton /><AudioControls /><button className="ibtn" onClick={() => setOpen(true)} title="Settings" data-testid="btn-settings">⚙️</button></div>
       {open && <SettingsDrawer onClose={() => setOpen(false)} extra={settingsExtra} />}
     </header>
   );

@@ -34,7 +34,7 @@ export function ChipStack({ amount, big = false }: { amount: number; big?: boole
   );
 }
 
-export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], showHeroCards = true, emojis = {} }: { s: TableState; heroSeat?: number; big?: boolean; banter?: Banter[]; showHeroCards?: boolean; emojis?: Record<number, EmojiPop[]> }) {
+export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], showHeroCards = true, emojis = {}, onPeek }: { s: TableState; heroSeat?: number; big?: boolean; banter?: Banter[]; showHeroCards?: boolean; emojis?: Record<number, EmojiPop[]>; onPeek?: () => void }) {
   const fuse = useFuseBoard();
   const rot = heroSeat >= 0 ? heroSeat : 0;
   const tall = !big && typeof window !== "undefined" && window.innerWidth < 600;
@@ -78,10 +78,15 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         return (
           <div key={i}>
             <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
-              <div className="seat-cards">
-                {p.hole.length === 2 && (showHeroCards || !isHero)
+              <div className={"seat-cards" + (isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 ? " blind-clickable" : "")}
+                onClick={isHero && p.isBlind && s.phase !== "showdown" && onPeek ? onPeek : undefined}
+                title={isHero && p.isBlind && s.phase !== "showdown" ? "Tap to peek at your cards" : undefined}
+                data-testid={isHero ? "hero-cards" : undefined}
+                data-blind={isHero && p.isBlind && s.phase !== "showdown" ? "1" : "0"}>
+                {p.hole.length === 2 && (showHeroCards || !isHero) && !(isHero && p.isBlind && s.phase !== "showdown")
                   ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 48 : tall ? 34 : 38} className="deal-in" highlight={s.phase === "showdown" && winners.has(i) && !!s.summary?.revealed.find((rv) => rv.seat === i)?.best?.includes(c)} />)
-                  : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : tall ? 28 : 32} />) : null}
+                  : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : isHero ? 46 : tall ? 28 : 32} />) : null}
+                {isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 && <span className="peek-tap-tag">👀 Tap to Peek</span>}
               </div>
               <div className="seat-body">
                 <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 64 : isHero ? (tall ? 38 : 50) : (tall ? 32 : 42)} active={active} avatar={p.avatar} />
@@ -92,6 +97,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
                 {s.dealer === i && <div className="puck" title="Dealer"><span className="puck-q" aria-hidden="true">Q</span><span className="puck-d">D</span></div>}
                 {s.phase !== "waiting" && s.phase !== "showdown" && s.sbSeat === i && <div className="blind-tag">SB</div>}
                 {s.phase !== "waiting" && s.phase !== "showdown" && s.bbSeat === i && <div className="blind-tag bb">BB</div>}
+                {p.isBlind && p.inHand && !p.folded && s.phase !== "showdown" && <div className="blind-pill" data-testid={"blind-badge-" + i}>🙈 BLIND</div>}
               </div>
               {p.lastAction && <div className={"action-badge " + p.lastAction.split(" ")[0].replace("!", "").toLowerCase()} data-testid={"action-" + i}>{p.lastAction}</div>}
               {p.handName && s.phase === "showdown" && <div className="hand-name">{p.handName}</div>}

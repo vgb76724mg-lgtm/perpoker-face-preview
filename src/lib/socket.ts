@@ -75,7 +75,7 @@ export function usePoker(hello: Hello | null) {
 }
 
 function diffSounds(a: TableState | null, b: TableState) {
-  if (!a || a.handNo !== b.handNo) { if (b.phase === "preflop") sfx.deal(Math.min(6, b.seats.filter((s) => s?.inHand).length) * 2); return; }
+  if (!a || a.handNo !== b.handNo) { if (b.phase === "preflop") { sfx.deal(Math.min(6, b.seats.filter((s) => s?.inHand).length) * 2); sfx.saloonDealSting(b.handNo); } return; }
   if (b.board.length > a.board.length) sfx.deal(b.board.length - a.board.length);
   b.seats.forEach((s, i) => {
     const o = a.seats[i];
@@ -86,6 +86,6 @@ function diffSounds(a: TableState | null, b: TableState) {
     else if (act.startsWith("ALL-IN")) { /* stinger comes from fx */ sfx.chips(4); }
     else if (/^(CALL|BET|RAISE)/.test(act)) sfx.chips(act.startsWith("CALL") ? 2 : 3);
   });
-  if (b.phase === "showdown" && a.phase !== "showdown") sfx.win();
+  if (b.phase === "showdown" && a.phase !== "showdown") { const bigPot = b.pot >= b.bigBlind * 12 || !!b.summary?.showdown || !!b.summary?.events?.some((e) => e.kind === "allin"); sfx.saloonWin(bigPot); }
   if (b.legal && !a.legal) sfx.yourTurn();
 }

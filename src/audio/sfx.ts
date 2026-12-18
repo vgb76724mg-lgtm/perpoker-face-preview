@@ -1,4 +1,6 @@
-// 100% original procedural Web Audio SFX + a tiny generative lounge loop. No samples, no borrowed audio.
+// 100% original procedural Web Audio SFX + old-saloon honky-tonk stingers & coin cascades. No samples, no borrowed audio.
+import { fuseBoard } from "../lib/fuseBoard";
+
 type Settings = { sfxOn: boolean; musicOn: boolean; volume: number };
 const KEY = "pf_audio_v1";
 function load(): Settings { try { return { sfxOn: true, musicOn: false, volume: 0.7, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { sfxOn: true, musicOn: false, volume: 0.7 }; } }
@@ -8,13 +10,15 @@ class Sfx {
   s: Settings = load(); listeners = new Set<() => void>(); musicTimer: number | undefined; step = 0;
   private ac(): AudioContext | null {
     if (typeof window === "undefined") return null;
-    if (!this.ctx) {
-      const AC = (window as any).AudioContext || (window as any).webkitAudioContext; if (!AC) return null;
-      this.ctx = new AC(); this.master = this.ctx!.createGain(); this.master.connect(this.ctx!.destination);
-      this.musicGain = this.ctx!.createGain(); this.musicGain.connect(this.master); this.apply();
-    }
-    if (this.ctx!.state === "suspended") this.ctx!.resume().catch(() => {});
-    return this.ctx;
+    try {
+      if (!this.ctx) {
+        const AC = (window as any).AudioContext || (window as any).webkitAudioContext; if (!AC) return null;
+        this.ctx = new AC(); this.master = this.ctx!.createGain(); this.master.connect(this.ctx!.destination);
+        this.musicGain = this.ctx!.createGain(); this.musicGain.connect(this.master); this.apply();
+      }
+      if (this.ctx!.state === "suspended") this.ctx!.resume().catch(() => {});
+      return this.ctx;
+    } catch { return null; }
   }
   unlock() { this.ac(); if (this.s.musicOn) this.startMusic(); }
   apply() { if (this.master) this.master.gain.value = this.s.volume; if (this.musicGain) this.musicGain.gain.value = this.s.musicOn ? 0.22 : 0; }
@@ -23,17 +27,27 @@ class Sfx {
 
   private tone(freq: number, dur: number, type: OscillatorType, gain: number, when = 0, slideTo?: number, dest?: AudioNode) {
     const c = this.ac(); if (!c || !this.master) return;
-    const t = c.currentTime + when; const o = c.createOscillator(); const g = c.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(dest || this.master); o.start(t); o.stop(t + dur + 0.02);
+    try {
+      const t = c.currentTime + when; const o = c.createOscillator(); const g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(dest || this.master); o.start(t); o.stop(t + dur + 0.02);
+    } catch { /* ignore headless audio limits */ }
   }
   private noise(dur: number, gain: number, when = 0, hp = 1800, bp?: number) {
     const c = this.ac(); if (!c || !this.master) return;
-    const len = Math.floor(c.sampleRate * dur); const buf = c.createBuffer(1, len, c.sampleRate); const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-    const src = c.createBufferSource(); src.buffer = buf; const f = c.createBiquadFilter(); f.type = bp ? "bandpass" : "highpass"; f.frequency.value = bp || hp;
-    const g = c.createGain(); g.gain.value = gain; src.connect(f).connect(g).connect(this.master); src.start(c.currentTime + when);
+    try {
+      const len = Math.max(1, Math.floor(c.sampleRate * dur)); const buf = c.createBuffer(1, len, c.sampleRate); const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      const src = c.createBufferSource(); src.buffer = buf; const f = c.createBiquadFilter(); f.type = bp ? "bandpass" : "highpass"; f.frequency.value = bp || hp;
+      const g = c.createGain(); g.gain.value = gain; src.connect(f).connect(g).connect(this.master); src.start(c.currentTime + when);
+    } catch { /* ignore */ }
+  }
+  /** Honky-tonk upright saloon piano note (slightly detuned twin strings + crisp hammer attack). */
+  private saloonNote(freq: number, dur: number, gain: number, when = 0) {
+    this.tone(freq * 0.9965, dur, "triangle", gain * 0.65, when);
+    this.tone(freq * 1.0038, dur, "triangle", gain * 0.65, when);
+    this.tone(freq * 2, Math.min(dur * 0.45, 0.14), "sine", gain * 0.22, when);
   }
   private ok() { return this.s.sfxOn; }
   deal(n = 1) { if (!this.ok()) return; for (let i = 0; i < n; i++) { this.noise(0.06, 0.5, i * 0.09, 2500); this.tone(900, 0.03, "triangle", 0.05, i * 0.09); } }
@@ -48,6 +62,50 @@ class Sfx {
   win() { if (!this.ok()) return; [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.35, "triangle", 0.16, i * 0.08)); this.chips(5); }
   fanfare() { if (!this.ok()) return; [392, 523, 659, 784, 659, 1047].forEach((f, i) => this.tone(f, 0.3, "square", 0.06, i * 0.11)); }
   bust() { if (!this.ok()) return; [392, 370, 349, 330].forEach((f, i) => this.tone(f, 0.35, "sawtooth", 0.06, i * 0.22, f * 0.97)); }
+
+  /** v1.5 Cascading brass coins / casino chips shower (100% procedural WebAudio). */
+  coinCascade(big = false, delay = 0) {
+    if (!this.ok()) return;
+    const count = big ? 16 : 8;
+    const span = big ? 1.85 : 1.05;
+    for (let i = 0; i < count; i++) {
+      const w = delay + (i / count) * span + Math.random() * 0.06;
+      const base = 3100 + Math.random() * 1400;
+      this.tone(base, 0.11, "sine", big ? 0.11 : 0.09, w);
+      this.tone(base * 1.48, 0.08, "sine", 0.055, w + 0.008);
+      this.noise(0.025, 0.14, w, 5800);
+    }
+  }
+
+  /** v1.5 End-of-hand / pot-win 2-3s old-saloon ragtime piano stinger + cascading coin rattle. */
+  saloonWin(big = false) {
+    if (!this.ok()) return;
+    if (!fuseBoard.get().saloonSfxOn) { this.win(); return; }
+    // Jaunty original ragtime stride cadence (~2.2s normal, ~2.8s big pot)
+    const bass: [number, number][] = big
+      ? [[130.8, 0], [196, 0.26], [146.8, 0.52], [196, 0.78], [130.8, 1.04], [164.8, 1.3], [196, 1.56], [130.8, 1.85]]
+      : [[130.8, 0], [196, 0.28], [146.8, 0.56], [196, 0.84], [130.8, 1.15]];
+    const lead: [number, number, number][] = big
+      ? [[523.3, 0.02, 0.18], [659.3, 0.16, 0.18], [784, 0.3, 0.2], [880, 0.48, 0.18], [784, 0.66, 0.22], [659.3, 0.88, 0.18], [784, 1.06, 0.2], [1046.5, 1.28, 0.35], [987.8, 1.58, 0.18], [1046.5, 1.82, 0.55]]
+      : [[523.3, 0.02, 0.18], [659.3, 0.18, 0.18], [784, 0.36, 0.2], [659.3, 0.58, 0.18], [784, 0.76, 0.2], [1046.5, 1.05, 0.48]];
+    for (const [f, w] of bass) this.saloonNote(f, 0.24, 0.14, w);
+    for (const [f, w, d] of lead) this.saloonNote(f, d, 0.16, w);
+    // Final bright chord
+    const endAt = big ? 1.85 : 1.12;
+    [523.3, 659.3, 784, 1046.5].forEach((f, idx) => this.saloonNote(f, 0.65, 0.1, endAt + idx * 0.015));
+    this.coinCascade(big, 0.28);
+  }
+
+  /** v1.5 Occasional subtle ~1.8s old-saloon piano deal sting (fires only every 3rd hand so it never drones). */
+  saloonDealSting(handNo: number) {
+    if (!this.ok() || !fuseBoard.get().saloonSfxOn) return;
+    if (handNo <= 0 || handNo % 3 !== 1) return;
+    const riff: [number, number, number][] = [
+      [196, 0.12, 0.22], [392, 0.24, 0.16], [493.9, 0.38, 0.16], [587.3, 0.52, 0.18],
+      [659.3, 0.72, 0.22], [587.3, 0.96, 0.18], [523.3, 1.14, 0.42],
+    ];
+    for (const [f, w, d] of riff) this.saloonNote(f, d, 0.11, w);
+  }
 
   // Generative "late-night lounge" loop: soft chord pad + walking bass. Original, procedural.
   startMusic() {

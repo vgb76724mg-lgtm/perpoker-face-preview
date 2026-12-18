@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-17T22:58:19.597Z",
-  "passed": 73,
-  "total": 73,
+  "at": "2026-12-18T00:17:20.850Z",
+  "passed": 97,
+  "total": 97,
   "results": [
     {
-      "n": "production server boots on free port 42291",
+      "n": "production server boots on free port 45779",
       "ok": true,
-      "d": "Perpoker Face (free play-money) listening on :42291"
+      "d": "Perpoker Face (free play-money) listening on :45779"
     },
     {
       "n": "/healthz reports realMoney:false",
@@ -49,14 +49,14 @@
       "d": "4"
     },
     {
-      "n": "/play: human acted (check/call/raise) 9 times incl. a raise",
+      "n": "/play: human acted (check/call/raise) 14 times incl. a raise",
       "ok": true,
-      "d": "actions=9"
+      "d": "actions=14"
     },
     {
       "n": "/play: reached showdown/hand result 3 times",
       "ok": true,
-      "d": "🏆 Macron wins 570 — Straight, Ten High🏆 Gavin wins 569 — Straight, Ten High | 🏆 Prichard wins 10,150 — Two Pair, Aces and Jacks | 🏆 Kim wins 1,606 — Two Pair, Eights and Twos"
+      "d": "🏆 Old Bo wins 4,776 — Two Pair, Tens and Nines | 🏆 Old Bo wins 15,175 — Two Pair, Aces and Jacks | 🏆 Prichard wins 10,200 — Three of a Kind, Kings"
     },
     {
       "n": "/play: mid-hand screenshot captured",
@@ -81,7 +81,7 @@
     {
       "n": "/tv shows 4-letter room code",
       "ok": true,
-      "d": "HDKU"
+      "d": "VABB"
     },
     {
       "n": "/tv shows 'Scan on your phone to get your private cards!'",
@@ -89,9 +89,9 @@
       "d": ""
     },
     {
-      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=HDKU",
+      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=VABB",
       "ok": true,
-      "d": "http://localhost:42291/hand?room=HDKU"
+      "d": "http://localhost:45779/hand?room=VABB"
     },
     {
       "n": "TV QR is big (>= 220px)",
@@ -136,12 +136,12 @@
     {
       "n": "phone receives its 2 private hole cards",
       "ok": true,
-      "d": "8c 6c"
+      "d": "Qh Js"
     },
     {
       "n": "TV hides ALL hole cards before showdown (0 face-up, backs shown)",
       "ok": true,
-      "d": "faceUp=0 backs=6"
+      "d": "faceUp=0 backs=8"
     },
     {
       "n": "phone CALL updates TV live",
@@ -151,7 +151,7 @@
     {
       "n": "phone RAISE updates TV live",
       "ok": true,
-      "d": "BET 50"
+      "d": "RAISE 300"
     },
     {
       "n": "phone FOLD updates TV live",
@@ -171,7 +171,7 @@
     {
       "n": "tapping 😊 instantly pops up the chat-style reaction pill (8 emojis)",
       "ok": true,
-      "d": "buttons=8 openMs=77"
+      "d": "buttons=8 openMs=42"
     },
     {
       "n": "reaction pill does not block the bottom-left corner-peek cards",
@@ -264,7 +264,7 @@
       "d": "seat=0 avatars={\"0\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAA"
     },
     {
-      "n": "WS privacy audit: 35 TV state frames, 0 hole cards before showdown",
+      "n": "WS privacy audit: 37 TV state frames, 0 hole cards before showdown",
       "ok": true,
       "d": "leaks=0 showdownFrames=3"
     },
@@ -289,27 +289,27 @@
       "d": "saved=fast"
     },
     {
-      "n": "v1.4 /play: flying Acid Chip tosses appear for blinds/calls/bets/raises (14 seen)",
+      "n": "v1.4 /play: flying Acid Chip tosses appear for blinds/calls/bets/raises (9 seen)",
       "ok": true,
-      "d": "Old BoSB 25 | KimBB 50 | Karen+50 CALL | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+200 BET | Old BoALL-IN 4,750 | KimSB 25"
+      "d": "Old BoSB 25 | KarenBB 50 | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+150 BET | Old Bo+350 BET | KarenSB 25 | KimBB 50"
     },
     {
       "n": "v1.4 tosses show the numeric bid amount + action (e.g. +50 CALL, SB 25)",
       "ok": true,
-      "d": "Old BoSB 25 | KimBB 50 | Karen+50 CALL | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+200 BET"
+      "d": "Old BoSB 25 | KarenBB 50 | Gavin+50 CALL | Old Bo+25 CALL | Old Bo+150 BET | Old Bo+350 BET"
     },
     {
       "n": "v1.4 tosses move from the seat toward the centre pot",
       "ok": true,
-      "d": "14/14"
+      "d": "9/9"
     },
     {
       "n": "v1.4 tosses disappear cleanly afterwards (DOM cleaned up, no leaked chip elements)",
       "ok": true,
-      "d": "gone=14/14 maxLive=8"
+      "d": "gone=9/9 maxLive=8"
     },
     {
-      "n": "v1.4 street bets sweep into the pot when a street completes (45 sweep frames)",
+      "n": "v1.4 street bets sweep into the pot when a street completes (33 sweep frames)",
       "ok": true,
       "d": ""
     },
@@ -321,7 +321,7 @@
     {
       "n": "v1.4 chip layer holds no stale elements after animations finish (or only live ones)",
       "ok": true,
-      "d": "left=2"
+      "d": "left=0"
     },
     {
       "n": "v1.4 /play zero console/page errors",
@@ -331,7 +331,7 @@
     {
       "n": "v1.4 /play mobile 390x844: chip tosses render, no sideways scroll, zero errors",
       "ok": true,
-      "d": "{\"ok\":true,\"toss\":2}"
+      "d": "{\"ok\":true,\"toss\":4}"
     },
     {
       "n": "v1.4 /tv Host Controls has Game Speed dial, Relaxed default",
@@ -341,17 +341,17 @@
     {
       "n": "v1.4 /tv: chip tosses fly into the centre pot and disappear afterwards",
       "ok": true,
-      "d": "maxToss=6 gone=true"
+      "d": "maxToss=5 gone=true"
     },
     {
       "n": "v1.4 /hand shows live bid ticker for other players' bids (3)",
       "ok": true,
-      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Kim posted big blind 50 · Pot 75 | 🪙 Karen called +50 · Pot 125"
+      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Prichard called +50 · Pot 125"
     },
     {
       "n": "v1.4 /hand ticker never shows own bids",
       "ok": true,
-      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Kim posted big blind 50 · Pot 75 | 🪙 Karen called +50 · Pot 125"
+      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Prichard called +50 · Pot 125"
     },
     {
       "n": "v1.4 /hand receives no other player's hole cards before showdown",
@@ -365,6 +365,126 @@
     },
     {
       "n": "v1.4 /tv + /hand zero console/page errors",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.4b 390x844 mobile: zero horizontal overflow and zero clipped seats",
+      "ok": true,
+      "d": "overflow=false clipped="
+    },
+    {
+      "n": "v1.4b 390x844 mobile: zero overlap between flag pins and seat chip stacks/cards",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.4b 390x844 mobile: default Seat Spread is Roomy",
+      "ok": true,
+      "d": "roomy"
+    },
+    {
+      "n": "v1.4b 390x844 mobile: flying chip tosses seen and 0 overlaps with community cards",
+      "ok": true,
+      "d": "seen=102 boardHits=0"
+    },
+    {
+      "n": "v1.4b 390x844 mobile: flying chip tosses have 0 overlaps with any seat nameplate (0)",
+      "ok": true,
+      "d": "seatHits=0"
+    },
+    {
+      "n": "v1.4b Fuse Board Shortcuts shows new slower Relaxed defaults (2.6s / 1.7s / 1.8s / 7.5s)",
+      "ok": true,
+      "d": "{\"bot\":\"2.6s\",\"hold\":\"1.7s\",\"street\":\"1.8s\",\"deal\":\"7.5s\"}"
+    },
+    {
+      "n": "v1.4b Fuse Board Seat Spread updates seat positions live (Compact / Roomy / Extra Wide)",
+      "ok": true,
+      "d": "16% -> 13% -> 21%"
+    },
+    {
+      "n": "v1.4b Fuse Board toggles & spread save to localStorage",
+      "ok": true,
+      "d": "{\"theme\":\"pub\",\"seatSpread\":\"compact\",\"botPaceMs\":null,\"tossHoldMs\":1700,\"streetSweepMs\":null,\"nextHandMs\":null,\"chipTossesOn\":false,\"bidTickerOn\":true,\"coachOn\":true,\"saloonSfxOn\":true}"
+    },
+    {
+      "n": "v1.4b 1-tap Reset Fuse Board restores all defaults cleanly",
+      "ok": true,
+      "d": "{\"spread\":\"roomy\",\"tossesOn\":true,\"bot\":\"2.6s\"}"
+    },
+    {
+      "n": "v1.4b 390x844 mobile: zero console/page errors",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.4b 375x667 small mobile: 0 overflow, 0 clipped seats, 0 flag/stack overlap, 0 errors",
+      "ok": true,
+      "d": "{\"overflow\":false,\"clipped\":0,\"pinHits\":0} "
+    },
+    {
+      "n": "v1.4b desktop /play: zero overlap between flag pins and seats",
+      "ok": true,
+      "d": "hits=0"
+    },
+    {
+      "n": "v1.4b /tv Host Controls includes Fuse Board Shortcuts panel",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.5 Cosy Pub Hearth default theme renders fireplace & Itch on desktop /play",
+      "ok": true,
+      "d": "{\"hasHearth\":true,\"hasItch\":true,\"themeAttr\":\"pub\"}"
+    },
+    {
+      "n": "v1.5 Play Blind on /play: hero cards face-down + 🙈 BLIND badge + 👀 Peek button",
+      "ok": true,
+      "d": "{\"isHeroBlind\":\"1\",\"blindBadgeCount\":2,\"peekBtnVisible\":true}"
+    },
+    {
+      "n": "v1.5 Play Blind: tapping 👀 Peek reveals hero cards",
+      "ok": true,
+      "d": "afterPeek=0"
+    },
+    {
+      "n": "v1.5 '?' Cheat Sheet modal lists Royal Flush through High Card",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.5 Theme toggle switches cleanly to Classic Dark Club (hides hearth)",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.5 Saloon Stingers & Coins toggle present and ON by default in Fuse Board",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.5 Mobile 390x844 /play: 0 overflow, pub hearth+Itch, Play Blind + 💡 Coach Hint visible",
+      "ok": true,
+      "d": "{\"overflow\":false,\"coach\":\"💡 🙈 Blind: Big bet (300) facing you — bold call blind, or tap 👀 Peek first!\",\"hearth\":true,\"itch\":true}"
+    },
+    {
+      "n": "v1.5 💡 Coach Hints toggle hides and restores coach tip cleanly",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "v1.5 /hand -> /tv Play Blind: phone starts blind & TV shows 🙈 BLIND badge + Pub Hearth & Itch",
+      "ok": true,
+      "d": "{\"tvBlindBefore\":1,\"handBlindBefore\":1,\"tvHearth\":1,\"tvItch\":1}"
+    },
+    {
+      "n": "v1.5 /hand -> /tv Play Blind: peeking on phone clears 🙈 BLIND badge on TV",
+      "ok": true,
+      "d": "tvBlindAfter=0"
+    },
+    {
+      "n": "v1.5 zero console/page/WebAudio errors across desktop, mobile, /hand & /tv",
       "ok": true,
       "d": ""
     }

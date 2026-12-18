@@ -9,11 +9,14 @@ import { FreeBadge, Logo } from "../components/Badge";
 import { statusText } from "./PlayApp";
 import { sfx } from "../audio/sfx";
 import { SpeedDial, useApplySavedSpeed } from "../components/SpeedDial";
-import { FuseBoardPanel, useApplySavedFuse } from "../components/FuseBoard";
+import { FuseBoardPanel, useApplySavedFuse, useFuseBoard } from "../components/FuseBoard";
+import { PubBackdrop } from "../components/PubBackdrop";
+import { CheatSheetButton } from "../components/CheatSheet";
 
 export default function TvApp() {
   const hello = useMemo(() => ({ mode: "tv" as const }), []);
   const { state, room, chat, banter, emojis, send } = usePoker(hello);
+  const fuse = useFuseBoard();
   useApplySavedSpeed(room, send);
   useApplySavedFuse(room, send);
   if (!state || !room) return <div className="lobby"><Logo size={48} /><p>Setting up the living-room table…</p><FreeBadge /></div>;
@@ -21,9 +24,10 @@ export default function TvApp() {
   const humans = state.seats.filter((p) => p && !p.isBot).length;
   const host = (m: Record<string, unknown>) => { sfx.unlock(); send(m); };
   return (
-    <div className="tv" data-testid="tv-screen">
+    <div className={"tv theme-" + fuse.theme} data-testid="tv-screen" data-theme={fuse.theme}>
       <div className="tv-main">
-        <div className="tv-head"><Logo size={30} /><FreeBadge /><AudioControls /></div>
+        <PubBackdrop big />
+        <div className="tv-head"><Logo size={30} /><FreeBadge /><CheatSheetButton /><AudioControls /></div>
         <PokerTableView s={state} big banter={banter} emojis={emojis} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
         <div className="tv-status">{statusText(state)}</div>

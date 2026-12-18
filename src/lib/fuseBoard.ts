@@ -1,6 +1,7 @@
-// v1.4b ⚡ Fuse Board Shortcuts — live layout & pace fine-tuning saved to localStorage
+// v1.4b/v1.5 ⚡ Fuse Board Shortcuts — live layout, theme, coach, saloon audio & pace fine-tuning saved to localStorage
 export type SeatSpread = "compact" | "roomy" | "wide";
 export type SpeedPreset = "relaxed" | "normal" | "fast";
+export type TableTheme = "pub" | "club";
 
 export const PRESET_DEFAULTS: Record<SpeedPreset, { botMs: number; streetMs: number; dealMs: number; tossHoldMs: number }> = {
   relaxed: { botMs: 2600, streetMs: 1800, dealMs: 7500, tossHoldMs: 1700 },
@@ -9,6 +10,7 @@ export const PRESET_DEFAULTS: Record<SpeedPreset, { botMs: number; streetMs: num
 };
 
 export interface FuseConfig {
+  theme: TableTheme;
   seatSpread: SeatSpread;
   botPaceMs: number | null;     // null = follow speed preset
   tossHoldMs: number;           // 800..3000, default 1700
@@ -16,9 +18,12 @@ export interface FuseConfig {
   nextHandMs: number | null;    // null = follow speed preset
   chipTossesOn: boolean;
   bidTickerOn: boolean;
+  coachOn: boolean;
+  saloonSfxOn: boolean;
 }
 
 export const DEFAULT_FUSE: FuseConfig = {
+  theme: "pub",
   seatSpread: "roomy",
   botPaceMs: null,
   tossHoldMs: 1700,
@@ -26,6 +31,8 @@ export const DEFAULT_FUSE: FuseConfig = {
   nextHandMs: null,
   chipTossesOn: true,
   bidTickerOn: true,
+  coachOn: true,
+  saloonSfxOn: true,
 };
 
 const KEY = "pf_fuse_board_v1";
@@ -37,6 +44,7 @@ function load(): FuseConfig {
     if (!raw) return { ...DEFAULT_FUSE };
     const p = JSON.parse(raw);
     return {
+      theme: p.theme === "club" ? "club" : "pub",
       seatSpread: p.seatSpread === "compact" || p.seatSpread === "roomy" || p.seatSpread === "wide" ? p.seatSpread : "roomy",
       botPaceMs: typeof p.botPaceMs === "number" ? Math.max(500, Math.min(4000, p.botPaceMs)) : null,
       tossHoldMs: typeof p.tossHoldMs === "number" ? Math.max(800, Math.min(3000, p.tossHoldMs)) : 1700,
@@ -44,6 +52,8 @@ function load(): FuseConfig {
       nextHandMs: typeof p.nextHandMs === "number" ? Math.max(3000, Math.min(10000, p.nextHandMs)) : null,
       chipTossesOn: typeof p.chipTossesOn === "boolean" ? p.chipTossesOn : true,
       bidTickerOn: typeof p.bidTickerOn === "boolean" ? p.bidTickerOn : true,
+      coachOn: typeof p.coachOn === "boolean" ? p.coachOn : true,
+      saloonSfxOn: typeof p.saloonSfxOn === "boolean" ? p.saloonSfxOn : true,
     };
   } catch {
     return { ...DEFAULT_FUSE };
@@ -52,7 +62,15 @@ function load(): FuseConfig {
 
 let state: FuseConfig = typeof window !== "undefined" ? load() : { ...DEFAULT_FUSE };
 
+function applyThemeAttr() {
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = state.theme;
+  }
+}
+applyThemeAttr();
+
 function save() {
+  applyThemeAttr();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* */ }
   listeners.forEach((fn) => fn());
 }
@@ -65,6 +83,7 @@ export const fuseBoard = {
   },
   reset() {
     state = { ...DEFAULT_FUSE };
+    applyThemeAttr();
     try { localStorage.removeItem(KEY); } catch { /* */ }
     listeners.forEach((fn) => fn());
   },

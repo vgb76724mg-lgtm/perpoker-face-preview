@@ -223,5 +223,55 @@ for (let i = 0; i < 4; i++) fuzz(500, false, "RANDOM FUZZ #" + (i + 1));
   check("v1.4b Fast timings: bot 0.55s, street 0ms, deal 3.0s", SPEEDS.fast.bot === 550 && SPEEDS.fast.street === 0 && SPEEDS.fast.deal === 3000, JSON.stringify(SPEEDS.fast));
 }
 
+
+// ---------- 13. v1.5: Play Blind tracking/peeking/reveal, Coach Hints, and distinct bot personalities ----------
+{
+  const t = new PokerTable();
+  t.addPlayer(newPlayer({ id: "h1", name: "Gav" }), 0);
+  t.addPlayer(newPlayer({ id: "h2", name: "Mate" }), 1);
+  t.setBlindPref(0, true);
+  t.startHand();
+  check("v1.5 Play Blind: seat 0 starts hand isBlind=true when blindPref is ON", t.view("h1").seats[0]?.isBlind === true && t.view(null).seats[0]?.isBlind === true);
+  check("v1.5 Play Blind: zero hole-card leak to TV or seat 1 while seat 0 is blind", t.view(null).seats[0]!.hole.length === 0 && t.view("h2").seats[0]!.hole.length === 0);
+  check("v1.5 Play Blind: peekCards clears isBlind on seat 0", t.peekCards(0) === true && t.view(null).seats[0]?.isBlind === false);
+  // Toggle blind ON mid-hand and verify showdown auto-reveals
+  t.setBlindPref(0, true);
+  check("v1.5 Play Blind: setBlindPref(true) mid-hand marks seat blind", t.view(null).seats[0]?.isBlind === true);
+  // Push both all-in to force showdown
+  const first = t.toAct;
+  t.act(first, "allin");
+  if (t.inProgress()) t.act(t.toAct, "call");
+  check("v1.5 Play Blind: showdown clears isBlind and reveals cards", t.phase === "showdown" && t.view(null).seats[0]?.isBlind === false && (t.lastSummary?.revealed.length ?? 0) === 2);
+}
+{
+  const { computeCoachTip } = await import("../../src/lib/coach.js");
+  const blindTip = computeCoachTip({ hole: ["As", "Kd"], board: [], legal: { toCall: 0, canCheck: true, canCall: false, canRaise: true, minRaiseTo: 50, maxRaiseTo: 5000, pot: 100, currentBet: 0 }, hint: "Ace-King", isBlind: true, bigBlind: 50 });
+  check("v1.5 Coach Hint: gives cheeky blind tip when playing blind", !!blindTip && blindTip.tone === "blind" && blindTip.text.toLowerCase().includes("blind"), JSON.stringify(blindTip));
+  const premTip = computeCoachTip({ hole: ["As", "Ah"], board: [], legal: { toCall: 50, canCheck: false, canCall: true, canRaise: true, minRaiseTo: 100, maxRaiseTo: 5000, pot: 75, currentBet: 50 }, hint: "Pocket Aces", isBlind: false, bigBlind: 50 });
+  check("v1.5 Coach Hint: identifies pre-flop monster starter", !!premTip && premTip.tone === "strong" && premTip.text.includes("Pocket Aces"), JSON.stringify(premTip));
+  const drawTip = computeCoachTip({ hole: ["Kh", "Qh"], board: ["9h", "4h", "2c"], legal: { toCall: 50, canCheck: false, canCall: true, canRaise: true, minRaiseTo: 100, maxRaiseTo: 5000, pot: 300, currentBet: 50 }, hint: "King High", isBlind: false, bigBlind: 50 });
+  check("v1.5 Coach Hint: detects flush draw + good pot odds", !!drawTip && drawTip.tone === "draw" && drawTip.text.toLowerCase().includes("flush draw"), JSON.stringify(drawTip));
+  const airTip = computeCoachTip({ hole: ["7c", "2d"], board: ["As", "Kh", "9s"], legal: { toCall: 200, canCheck: false, canCall: true, canRaise: true, minRaiseTo: 400, maxRaiseTo: 5000, pot: 250, currentBet: 200 }, hint: "Ace High", isBlind: false, bigBlind: 50 });
+  check("v1.5 Coach Hint: advises caution/fold on missed board vs bet", !!airTip && airTip.tone === "caution", JSON.stringify(airTip));
+}
+{
+  const { HIGH_ROLLERS, preflopTier, postflopProfile, decide } = await import("./bots.js");
+  check("v1.5 Bots: 6 distinct High Roller personalities with unique styles", new Set(HIGH_ROLLERS.map((b) => b.style)).size === 6);
+  check("v1.5 Bots: preflopTier classifies AA=premium, 8h7h=suitedConnector, 7c2d=weak", preflopTier(["As", "Ah"]) === "premium" && preflopTier(["8h", "7h"]) === "suitedConnector" && preflopTier(["7c", "2d"]) === "weak");
+  const fp = postflopProfile(["Ah", "Qh"], ["9h", "4h", "2c"]);
+  check("v1.5 Bots: postflopProfile detects flushDraw", fp.flushDraw === true && fp.category === 0);
+  // Karen folds weak 7c2d facing a raise pre-flop
+  const kt = new PokerTable();
+  kt.addPlayer(newPlayer({ id: "bot-karen", name: "Karen", isBot: true, botKey: "karen" }), 0);
+  kt.addPlayer(newPlayer({ id: "bot-oldbo", name: "Old Bo", isBot: true, botKey: "oldbo" }), 1);
+  kt.startHand();
+  kt.seats[0]!.hole = ["7c", "2d"]; kt.seats[0]!.isBlind = false;
+  kt.seats[1]!.hole = ["As", "Kd"]; kt.seats[1]!.isBlind = false;
+  if (kt.toAct === 1) kt.act(1, "raise", 200);
+  else { kt.act(0, "call"); kt.act(1, "raise", 200); }
+  const kd = decide(kt, 0, () => 0.5);
+  check("v1.5 Bots: Karen tightly folds 7-2 offsuit facing a raise", kd.type === "fold", JSON.stringify(kd));
+}
+
 console.log("\n==== " + pass + " passed, " + fail + " failed ====");
 if (fail) { console.log(fails.join("\n")); process.exit(1); }

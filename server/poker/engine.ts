@@ -16,6 +16,7 @@ export interface Player {
   inHand: boolean; folded: boolean; allIn: boolean; hasActed: boolean; actedRaiseCount: number;
   lastAction: string | null; sittingOut: boolean; busted: boolean; leaving: boolean; connected: boolean;
   rebuys: number;
+  isBlind: boolean; blindPref: boolean;
 }
 
 export interface Pot { amount: number; eligible: number[] }
@@ -57,7 +58,7 @@ export function computePots(contribs: { seat: number; committed: number; live: b
 
 export function newPlayer(p: { id: string; name: string; isBot?: boolean; botKey?: string; avatar?: string; stack?: number }): Player {
   return { id: p.id, name: p.name, isBot: !!p.isBot, botKey: p.botKey, avatar: p.avatar, stack: p.stack ?? STARTING_STACK, bet: 0, committed: 0, hole: [],
-    inHand: false, folded: false, allIn: false, hasActed: false, actedRaiseCount: 0, lastAction: null, sittingOut: false, busted: false, leaving: false, connected: true, rebuys: 0 };
+    inHand: false, folded: false, allIn: false, hasActed: false, actedRaiseCount: 0, lastAction: null, sittingOut: false, busted: false, leaving: false, connected: true, rebuys: 0, isBlind: false, blindPref: false };
 }
 
 export class PokerTable {
@@ -120,7 +121,7 @@ export class PokerTable {
     // tidy up leavers and bust flags
     this.seats.forEach((p, i) => { if (p?.leaving) this.seats[i] = null; });
     for (const p of this.players()) {
-      Object.assign(p, { bet: 0, committed: 0, hole: [], folded: false, allIn: false, hasActed: false, actedRaiseCount: 0, lastAction: null });
+      Object.assign(p, { bet: 0, committed: 0, hole: [], folded: false, allIn: false, hasActed: false, actedRaiseCount: 0, lastAction: null, isBlind: false });
       if (p.stack <= 0) p.busted = true;
       p.inHand = !p.sittingOut && !p.busted && p.stack > 0;
     }
@@ -134,6 +135,12 @@ export class PokerTable {
     else { this.sbSeat = this.next(this.dealer, (p) => p.inHand); this.bbSeat = this.next(this.sbSeat, (p) => p.inHand); }
     this.shuffle(); this.board = [];
     for (let round = 0; round < 2; round++) { let s = this.dealer; for (let k = 0; k < inHand.length; k++) { s = this.next(s, (p) => p.inHand); this.seats[s]!.hole.push(this.deck.pop()!); } }
+    // v1.5 Play Blind: honour human blindPref (/hand or /play Play Blind toggle) + occasional cheeky bot blind hand (~12% avg)
+    const botBlindPct: Record<string, number> = { oldbo: 18, tinfoil: 16, prichard: 12, kim: 10, macron: 8, karen: 4 };
+    for (const p of inHand) {
+      if (!p.isBot) p.isBlind = !!p.blindPref;
+      else p.isBlind = this.rng(100) < (botBlindPct[p.botKey || ""] ?? 12);
+    }
     const sb = this.seats[this.sbSeat]!, bb = this.seats[this.bbSeat]!;
     this.put(sb, this.smallBlind); sb.lastAction = "SB " + sb.bet;
     this.put(bb, this.bigBlind); bb.lastAction = "BB " + bb.bet;
@@ -238,7 +245,7 @@ export class PokerTable {
     }
     this.phase = this.phase === "preflop" ? "flop" : this.phase === "flop" ? "turn" : "river";
     this.dealBoard(this.phase === "flop" ? 3 : 1);
-    for (const p of this.players()) { p.hasActed = false; p.actedRaiseCount = 0; if (p.inHand && !p.folded && !p.allIn) p.lastAction = null; }
+    for (const p of this.players()) { p.hasActed = false; p.actedRaiseCount = 0; if (p.inHand && !p.folded && !p.allIn) p.lastAction = null; if (this.phase === "flop" && p.isBot && p.isBlind) p.isBlind = false; }
     this.log.push(this.phase.toUpperCase() + ": " + this.board.join(" "));
     const n = this.next(this.dealer, (p) => this.needsAction(p));
     if (n >= 0) this.setTurn(n); else this.endStreet();
@@ -278,13 +285,31 @@ export class PokerTable {
         if (r.category >= 3 && !won.has(s)) events.push({ kind: "badBeat", seat: s, name: this.seats[s]!.name, detail: r.name });
       }
     }
-    for (const p of this.players()) { p.bet = 0; p.committed = 0; if (p.inHand && p.stack === 0) { p.busted = true; events.push({ kind: "bustOut", seat: this.seatOf(p.id), name: p.name }); } }
+    for (const p of this.players()) { p.bet = 0; p.committed = 0; if (showdown) p.isBlind = false; if (p.inHand && p.stack === 0) { p.busted = true; events.push({ kind: "bustOut", seat: this.seatOf(p.id), name: p.name }); } }
     for (const w of winnersList) this.log.push(w.name + " wins " + w.amount + (w.handName ? " with " + w.handName : ""));
     this.lastSummary = {
       handNo: this.handNo, board: [...this.board], showdown, awards, winners: winnersList, events, log: [...this.log],
       revealed: showdown ? [...results.entries()].map(([seat, r]) => ({ seat, name: this.seats[seat]!.name, hole: [...this.seats[seat]!.hole], handName: r.name, category: r.category, best: [...r.best] })) : [],
     };
     this.phase = "showdown"; this.toAct = -1;
+  }
+
+  /** v1.5: player peeks at their hole cards (clears isBlind for this hand). */
+  peekCards(seat: number): boolean {
+    const p = this.seats[seat];
+    if (!p || !p.inHand || !p.isBlind) return false;
+    p.isBlind = false;
+    return true;
+  }
+
+  /** v1.5: toggle Play Blind preference (and immediately apply on current active hand if turning on/off). */
+  setBlindPref(seat: number, on: boolean): boolean {
+    const p = this.seats[seat];
+    if (!p) return false;
+    p.blindPref = on;
+    if (on && p.inHand && !p.folded && this.phase !== "showdown") p.isBlind = true;
+    else if (!on) p.isBlind = false;
+    return true;
   }
 
   rebuy(seat: number): boolean {
@@ -308,6 +333,8 @@ export class PokerTable {
         hole: own ? [...p.hole] : revealed ? [...revealed.hole] : [],
         holeCount: p.inHand && !p.folded ? p.hole.length : 0,
         handName: revealed?.handName,
+        isBlind: p.inHand && !p.folded && p.isBlind,
+        blindPref: own ? p.blindPref : false,
       };
     });
     const me = viewerSeat >= 0 ? this.seats[viewerSeat]! : null;

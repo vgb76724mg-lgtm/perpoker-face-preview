@@ -3,6 +3,7 @@ export interface SeatView {
   seat: number; name: string; isBot: boolean; botKey?: string; avatar?: string; stack: number; bet: number;
   inHand: boolean; folded: boolean; allIn: boolean; lastAction: string | null; busted: boolean; connected: boolean;
   hole: Card[]; holeCount: number; handName?: string;
+  isBlind?: boolean; blindPref?: boolean;
 }
 export interface Legal { toCall: number; canCheck: boolean; canCall: boolean; canRaise: boolean; minRaiseTo: number; maxRaiseTo: number; pot: number; currentBet: number }
 export interface Summary {

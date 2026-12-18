@@ -10,6 +10,10 @@ import { statusText } from "./PlayApp";
 import { EmojiFab } from "../components/EmojiFab";
 import { ProfileEditor, ProfileBadge, loadProfile, saveProfile, profileToAvatar, type Profile } from "../components/ProfilePic";
 import { BidTicker } from "../components/BidTicker";
+import { CheatSheetButton } from "../components/CheatSheet";
+import { useFuseBoard } from "../components/FuseBoard";
+import { fuseBoard } from "../lib/fuseBoard";
+import { getCoachTip } from "../lib/coach";
 
 export default function HandApp() {
   const params = new URLSearchParams(location.search);
@@ -44,7 +48,14 @@ function Hand({ hello }: { hello: Hello }) {
   const [lift, setLift] = useState(0);           // 0..1 peel amount while sliding up
   const [hint, setHint] = useState(false);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const fuse = useFuseBoard();
   const revealed = locked || holding;
+
+  // v1.5 Play Blind on /hand: tell server when player actually peeks (hold or Lock Open) so TV clears their 🙈 BLIND badge
+  const blindServer = !!(state && state.youSeat >= 0 && state.seats[state.youSeat]?.isBlind);
+  useEffect(() => {
+    if (revealed && blindServer) send({ t: "peekCards" });
+  }, [revealed, blindServer, state?.handNo, send]);
 
   // one-time 2-second flash hint, once per phone
   const hasCards = !!state && state.youSeat >= 0 && (state.seats[state.youSeat]?.hole.length ?? 0) === 2;
@@ -62,6 +73,8 @@ function Hand({ hello }: { hello: Hello }) {
   if (!state || !room) return <div className="hand-join"><Logo size={28} /><p>Joining table {hello.room}…</p></div>;
   const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
   const myTurn = !!state.legal;
+  const isBlind = !!(me?.isBlind && me.inHand && !me.folded && state.phase !== "showdown");
+  const coachTip = fuse.coachOn ? getCoachTip(state) : null;
 
   const release = () => {
     if (!start.current) return;
@@ -85,8 +98,8 @@ function Hand({ hello }: { hello: Hello }) {
 
   const peel = locked ? 1 : holding ? lift : 0;
   return (
-    <div className={"hand" + (myTurn ? " my-turn" : "")} data-testid="hand-screen">
-      <div className="hand-head"><Logo size={16} /><span className="code-chip">Room {room.code}</span>{state.youSeat >= 0 && <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}<AudioControls /></div>
+    <div className={"hand theme-" + fuse.theme + (myTurn ? " my-turn" : "")} data-testid="hand-screen" data-theme={fuse.theme}>
+      <div className="hand-head"><Logo size={16} /><span className="code-chip">Room {room.code}</span>{isBlind && <span className="hand-blind-pill" data-testid="hand-blind-badge">🙈 BLIND</span>}<button className={"ibtn" + (fuse.coachOn ? " on" : " off")} onClick={() => fuseBoard.set({ coachOn: !fuse.coachOn })} title="Toggle Poker Coach Hints" data-testid="btn-coach-toggle">💡</button><CheatSheetButton />{state.youSeat >= 0 && <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}<AudioControls /></div>
       <FreeBadge compact />
       {room.bidTickerOn !== false && <BidTicker s={state} />}
       <div className="hand-board" data-testid="hand-board">
@@ -132,6 +145,7 @@ function Hand({ hello }: { hello: Hello }) {
         <span className="hint" data-testid="hand-hint">{revealed && state.hint ? state.hint : state.hint ? "Hand hidden" : ""}</span>
         {me?.bet ? <span>In: <b>{me.bet}</b></span> : null}
       </div>
+      {coachTip && <div className={"coach-tip " + coachTip.tone} data-testid="coach-tip"><b>💡 {coachTip.badge}:</b> {coachTip.text}</div>}
       <div className="hand-actions">
         {myTurn ? <ActionBar legal={state.legal!} send={send} big /> : (
           <div className="hand-wait">

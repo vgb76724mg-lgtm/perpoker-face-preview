@@ -564,6 +564,121 @@ try {
     await tv3.screenshot({ path: SHOTS + "v14b_tv.png" });
     await tvCtx3.close();
   }
+
+  // ---------- 12. v1.5: Cosy Pub Hearth + Itch, Play Blind (/play & /hand -> /tv), '?' Cheat Sheet, 💡 Coach Hints, Saloon Audio ----------
+  {
+    const SHOTS = "/workspace/perpoker_face/verify/shots/";
+    const v15Errs = [];
+    // Panel 1: Desktop /play with Cosy Pub Hearth, glowing fire, Itch, and 🙈 Play Blind badge
+    const dCtx15 = await br.newContext({ viewport: { width: 1280, height: 800 } });
+    const dp15 = await dCtx15.newPage();
+    dp15.on("pageerror", (e) => v15Errs.push("desk15: " + e.message));
+    dp15.on("console", (m) => { if (m.type() === "error") v15Errs.push("desk15-c: " + m.text()); });
+    await dp15.goto(BASE + "/play");
+    await dp15.click('[data-testid="btn-solo"]');
+    await dp15.waitForSelector('[data-testid="poker-table"]', { timeout: 15000 });
+    await sleep(900);
+    const hasHearth = (await dp15.locator('[data-testid="pub-hearth"]').count()) === 1;
+    const hasItch = (await dp15.locator('[data-testid="pub-itch"]').count()) === 1;
+    const themeAttr = await dp15.getAttribute('[data-testid="play-screen"]', "data-theme");
+    check("v1.5 Cosy Pub Hearth default theme renders fireplace & Itch on desktop /play", hasHearth && hasItch && themeAttr === "pub", JSON.stringify({ hasHearth, hasItch, themeAttr }));
+
+    // Toggle Play Blind ON -> hero cards face-down + 🙈 BLIND badge visible
+    await dp15.click('[data-testid="btn-play-blind"]');
+    await sleep(300);
+    const isHeroBlind = await dp15.getAttribute('[data-testid="hero-cards"]', "data-blind");
+    const blindBadgeCount = await dp15.locator('[data-testid^="blind-badge-"]').count();
+    const peekBtnVisible = await dp15.locator('[data-testid="btn-peek"]').isVisible();
+    check("v1.5 Play Blind on /play: hero cards face-down + 🙈 BLIND badge + 👀 Peek button", isHeroBlind === "1" && blindBadgeCount >= 1 && peekBtnVisible, JSON.stringify({ isHeroBlind, blindBadgeCount, peekBtnVisible }));
+    await dp15.screenshot({ path: SHOTS + "v15_desk_pub_blind.png" });
+
+    // Click 👀 Peek -> flips cards face-up
+    await dp15.click('[data-testid="btn-peek"]');
+    await sleep(250);
+    const afterPeek = await dp15.getAttribute('[data-testid="hero-cards"]', "data-blind");
+    check("v1.5 Play Blind: tapping 👀 Peek reveals hero cards", afterPeek === "0", "afterPeek=" + afterPeek);
+
+    // Check '?' Hand Rankings Cheat Sheet modal
+    await dp15.click('[data-testid="btn-cheat-sheet"]');
+    await dp15.waitForSelector('[data-testid="cheat-sheet-modal"]', { timeout: 5000 });
+    const cheatText = await dp15.locator('[data-testid="cheat-sheet-modal"]').innerText();
+    check("v1.5 '?' Cheat Sheet modal lists Royal Flush through High Card", cheatText.includes("Royal Flush") && cheatText.includes("Full House") && cheatText.includes("High Card"));
+    await dp15.screenshot({ path: SHOTS + "v15_cheat_sheet.png" });
+    await dp15.click('[data-testid="btn-cheat-close"]');
+    await sleep(150);
+
+    // Check Theme switch & Saloon Stingers switch in Fuse Board
+    await dp15.click('[data-testid="btn-settings"]');
+    await dp15.waitForSelector('[data-testid="fuse-board"]', { timeout: 5000 });
+    await dp15.click('[data-testid="theme-club"]');
+    await sleep(150);
+    const clubHearthCount = await dp15.locator('[data-testid="pub-hearth"]').count();
+    check("v1.5 Theme toggle switches cleanly to Classic Dark Club (hides hearth)", clubHearthCount === 0);
+    await dp15.click('[data-testid="theme-pub"]');
+    const saloonCheck = await dp15.locator('[data-testid="fuse-saloon-sfx"]').isChecked();
+    check("v1.5 Saloon Stingers & Coins toggle present and ON by default in Fuse Board", saloonCheck === true);
+    await dCtx15.close();
+
+    // Panel 2: Mobile 390x844 /play with 🙈 Play Blind + 💡 Coach Hint + Roomy seats + 0 overflow
+    const mCtx15 = await br.newContext({ viewport: { width: 390, height: 844 } });
+    const mp15 = await mCtx15.newPage();
+    mp15.on("pageerror", (e) => v15Errs.push("mob15: " + e.message));
+    mp15.on("console", (m) => { if (m.type() === "error") v15Errs.push("mob15-c: " + m.text()); });
+    await mp15.goto(BASE + "/play");
+    await mp15.click('[data-testid="btn-solo"]');
+    await mp15.waitForSelector('[data-testid="poker-table"]', { timeout: 15000 });
+    await sleep(900);
+    await mp15.click('[data-testid="btn-play-blind"]');
+    await sleep(300);
+    const mobGeom15 = await mp15.evaluate(() => {
+      const vw = window.innerWidth;
+      const overflow = document.documentElement.scrollWidth > vw + 1;
+      const coach = document.querySelector('[data-testid="coach-tip"]')?.textContent || "";
+      const hearth = !!document.querySelector('[data-testid="pub-hearth"]');
+      const itch = !!document.querySelector('[data-testid="pub-itch"]');
+      return { overflow, coach, hearth, itch };
+    });
+    check("v1.5 Mobile 390x844 /play: 0 overflow, pub hearth+Itch, Play Blind + 💡 Coach Hint visible", !mobGeom15.overflow && mobGeom15.hearth && mobGeom15.itch && mobGeom15.coach.includes("Blind"), JSON.stringify(mobGeom15));
+    await mp15.screenshot({ path: SHOTS + "v15_mob_blind_coach.png" });
+    // Toggle Coach off & back on
+    await mp15.click('[data-testid="btn-coach-toggle"]');
+    await sleep(150);
+    const coachHidden = (await mp15.locator('[data-testid="coach-tip"]').count()) === 0;
+    await mp15.click('[data-testid="btn-coach-toggle"]');
+    check("v1.5 💡 Coach Hints toggle hides and restores coach tip cleanly", coachHidden);
+    await mCtx15.close();
+
+    // Panel 4 + /hand -> /tv Play Blind flow: phone joins /hand (starts blind) -> TV shows 🙈 BLIND badge -> phone peeks -> TV clears badge
+    const tvCtx15 = await br.newContext({ viewport: { width: 1280, height: 720 } });
+    const tv15 = await tvCtx15.newPage();
+    tv15.on("pageerror", (e) => v15Errs.push("tv15: " + e.message));
+    await tv15.goto(BASE + "/tv");
+    await tv15.waitForSelector('[data-testid="tv-code"]', { timeout: 15000 });
+    const code15 = (await tv15.locator('[data-testid="tv-code"]').innerText()).trim();
+    const hCtx15 = await br.newContext({ viewport: { width: 390, height: 844 } });
+    const hp15 = await hCtx15.newPage();
+    hp15.on("pageerror", (e) => v15Errs.push("hand15: " + e.message));
+    await hp15.goto(BASE + "/hand?room=" + code15);
+    await hp15.waitForSelector('[data-testid="hand-screen"]', { timeout: 15000 });
+    await tv15.click('[data-testid="tv-fill"]');
+    await tv15.click('[data-testid="tv-start"]');
+    await sleep(900);
+    const tvBlindBefore = await tv15.locator('[data-testid="blind-badge-0"]').count();
+    const handBlindBefore = await hp15.locator('[data-testid="hand-blind-badge"]').count();
+    const tvHearth = await tv15.locator('[data-testid="pub-hearth"]').count();
+    const tvItch = await tv15.locator('[data-testid="pub-itch"]').count();
+    check("v1.5 /hand -> /tv Play Blind: phone starts blind & TV shows 🙈 BLIND badge + Pub Hearth & Itch", tvBlindBefore === 1 && handBlindBefore === 1 && tvHearth === 1 && tvItch === 1, JSON.stringify({ tvBlindBefore, handBlindBefore, tvHearth, tvItch }));
+    await tv15.screenshot({ path: SHOTS + "v15_tv_pub_qr.png" });
+    // Now phone peeks via Lock Open -> TV clears 🙈 BLIND badge!
+    await hp15.click('[data-testid="btn-lock"]');
+    await sleep(350);
+    const tvBlindAfter = await tv15.locator('[data-testid="blind-badge-0"]').count();
+    check("v1.5 /hand -> /tv Play Blind: peeking on phone clears 🙈 BLIND badge on TV", tvBlindAfter === 0, "tvBlindAfter=" + tvBlindAfter);
+    await hCtx15.close();
+    await tvCtx15.close();
+
+    check("v1.5 zero console/page/WebAudio errors across desktop, mobile, /hand & /tv", v15Errs.length === 0, v15Errs.join(" | "));
+  }
 } catch (e) {
   check("E2E crashed", false, e.stack || String(e));
 } finally {

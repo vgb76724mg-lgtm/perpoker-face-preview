@@ -1,53 +1,72 @@
-// v1.4b ⚡ Fuse Board Shortcuts panel — instant layout & pace fine-tuning
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { fuseBoard, PRESET_DEFAULTS, type FuseConfig, type SeatSpread, type SpeedPreset, type TableTheme } from "../lib/fuseBoard";
 import type { RoomMeta } from "../lib/types";
-import { fuseBoard, PRESET_DEFAULTS, type FuseConfig, type SeatSpread, type SpeedPreset } from "../lib/fuseBoard";
-import { saveSpeed } from "./SpeedDial";
 
 export function useFuseBoard(): FuseConfig {
-  const [, bump] = useState(0);
-  useEffect(() => fuseBoard.subscribe(() => bump((n) => n + 1)), []);
-  return fuseBoard.get();
+  const [cfg, setCfg] = useState<FuseConfig>(fuseBoard.get());
+  useEffect(() => fuseBoard.subscribe(() => setCfg(fuseBoard.get())), []);
+  return cfg;
 }
 
-/** Host syncs saved Fuse Board pace/ticker overrides once when the room appears. */
+/** Re-applies saved Fuse Board overrides to the server when a host joins/creates a room. */
 export function useApplySavedFuse(room: RoomMeta | null, send: (m: Record<string, unknown>) => void) {
+  const sent = useRef<string | null>(null);
   useEffect(() => {
-    if (!room || !room.isHost) return;
-    const f = fuseBoard.get();
-    const patch: Record<string, unknown> = { t: "settings" };
-    let any = false;
-    if (f.botPaceMs !== null && f.botPaceMs !== room.botDelayMs) { patch.botDelayMs = f.botPaceMs; any = true; }
-    if (f.streetSweepMs !== null && f.streetSweepMs !== room.streetDelayMs) { patch.streetDelayMs = f.streetSweepMs; any = true; }
-    if (f.nextHandMs !== null && f.nextHandMs !== room.dealDelayMs) { patch.dealDelayMs = f.nextHandMs; any = true; }
-    if (room.bidTickerOn !== undefined && f.bidTickerOn !== room.bidTickerOn) { patch.bidTickerOn = f.bidTickerOn; any = true; }
-    if (any) send(patch);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room?.code]);
+    if (!room || !room.isHost || sent.current === room.code) return;
+    sent.current = room.code;
+    const c = fuseBoard.get();
+    const patch: Record<string, unknown> = {};
+    if (c.botPaceMs !== null) patch.botDelayMs = c.botPaceMs;
+    if (c.streetSweepMs !== null) patch.streetDelayMs = c.streetSweepMs;
+    if (c.nextHandMs !== null) patch.dealDelayMs = c.nextHandMs;
+    if (c.bidTickerOn === false) patch.bidTickerOn = false;
+    if (Object.keys(patch).length > 0) send({ t: "settings", ...patch });
+  }, [room, send]);
 }
 
-const SPREAD_LABELS: Record<SeatSpread, string> = { compact: "Compact", roomy: "Roomy", wide: "Extra Wide" };
+const SPREADS: { id: SeatSpread; label: string }[] = [
+  { id: "compact", label: "Compact" },
+  { id: "roomy", label: "Roomy" },
+  { id: "wide", label: "Extra Wide" },
+];
 
-export function FuseBoardPanel({ room, send, canChange = true, compact = false }: { room: RoomMeta; send: (m: Record<string, unknown>) => void; canChange?: boolean; compact?: boolean }) {
+const THEMES: { id: TableTheme; label: string }[] = [
+  { id: "pub", label: "🔥 Cosy Pub Hearth" },
+  { id: "club", label: "🃏 Classic Dark Club" },
+];
+
+export function FuseBoardPanel({
+  room, send, canChange = true, compact = false, blindOn, onToggleBlind,
+}: {
+  room: RoomMeta;
+  send: (m: Record<string, unknown>) => void;
+  canChange?: boolean;
+  compact?: boolean;
+  blindOn?: boolean;
+  onToggleBlind?: (on: boolean) => void;
+}) {
   const cfg = useFuseBoard();
   const preset: SpeedPreset = room.speed || "relaxed";
   const base = PRESET_DEFAULTS[preset];
-
   const botMs = cfg.botPaceMs ?? room.botDelayMs ?? base.botMs;
   const streetMs = cfg.streetSweepMs ?? room.streetDelayMs ?? base.streetMs;
   const dealMs = cfg.nextHandMs ?? room.dealDelayMs ?? base.dealMs;
   const tickerOn = room.bidTickerOn ?? cfg.bidTickerOn;
 
-  const setSpread = (v: SeatSpread) => fuseBoard.set({ seatSpread: v });
+  const setTheme = (t: TableTheme) => fuseBoard.set({ theme: t });
+  const setSpread = (s: SeatSpread) => fuseBoard.set({ seatSpread: s });
   const setBot = (ms: number) => { fuseBoard.set({ botPaceMs: ms }); if (canChange) send({ t: "settings", botDelayMs: ms }); };
   const setHold = (ms: number) => fuseBoard.set({ tossHoldMs: ms });
   const setStreet = (ms: number) => { fuseBoard.set({ streetSweepMs: ms }); if (canChange) send({ t: "settings", streetDelayMs: ms }); };
   const setDeal = (ms: number) => { fuseBoard.set({ nextHandMs: ms }); if (canChange) send({ t: "settings", dealDelayMs: ms }); };
   const setTosses = (on: boolean) => fuseBoard.set({ chipTossesOn: on });
   const setTicker = (on: boolean) => { fuseBoard.set({ bidTickerOn: on }); if (canChange) send({ t: "settings", bidTickerOn: on }); };
-  const resetAll = () => {
+  const setCoach = (on: boolean) => fuseBoard.set({ coachOn: on });
+  const setSaloonSfx = (on: boolean) => fuseBoard.set({ saloonSfxOn: on });
+
+  const reset = () => {
     fuseBoard.reset();
-    saveSpeed("relaxed");
+    try { localStorage.setItem("pf_speed_v1", "relaxed"); } catch { /* */ }
     if (canChange) send({ t: "settings", speed: "relaxed", botDelayMs: null, streetDelayMs: null, dealDelayMs: null, bidTickerOn: true });
   };
 
@@ -55,14 +74,23 @@ export function FuseBoardPanel({ room, send, canChange = true, compact = false }
     <div className={"fuse-board" + (compact ? " compact" : "")} data-testid="fuse-board">
       <div className="fuse-head">
         <span>⚡ Fuse Board Shortcuts</span>
-        <button className="preset fuse-reset" data-testid="fuse-reset" onClick={resetAll}>🔄 Reset Fuse Board</button>
+        <button className="preset fuse-reset" data-testid="fuse-reset" onClick={reset}>↺ Reset</button>
+      </div>
+
+      <div className="row fuse-spread" data-testid="fuse-theme">
+        <span>Theme:</span>
+        {THEMES.map((th) => (
+          <button key={th.id} className={"preset" + (cfg.theme === th.id ? " on" : "")} data-testid={"theme-" + th.id} onClick={() => setTheme(th.id)}>
+            {th.label}
+          </button>
+        ))}
       </div>
 
       <div className="row fuse-spread" data-testid="fuse-spread">
         <span>Seat spread:</span>
-        {(["compact", "roomy", "wide"] as SeatSpread[]).map((v) => (
-          <button key={v} className={"preset" + (cfg.seatSpread === v ? " on" : "")} data-testid={"spread-" + v} aria-pressed={cfg.seatSpread === v} onClick={() => setSpread(v)}>
-            {SPREAD_LABELS[v]}
+        {SPREADS.map((sp) => (
+          <button key={sp.id} className={"preset" + (cfg.seatSpread === sp.id ? " on" : "")} data-testid={"spread-" + sp.id} onClick={() => setSpread(sp.id)}>
+            {sp.label}
           </button>
         ))}
       </div>
@@ -95,6 +123,20 @@ export function FuseBoardPanel({ room, send, canChange = true, compact = false }
           <input type="checkbox" checked={tickerOn} disabled={!canChange} data-testid="fuse-bid-ticker" onChange={(e) => setTicker(e.target.checked)} />
           <span>📣 Live Bid Ticker</span>
         </label>
+        <label className="fuse-sw">
+          <input type="checkbox" checked={cfg.coachOn} data-testid="fuse-coach" onChange={(e) => setCoach(e.target.checked)} />
+          <span>💡 Poker Coach Hints</span>
+        </label>
+        <label className="fuse-sw">
+          <input type="checkbox" checked={cfg.saloonSfxOn} data-testid="fuse-saloon-sfx" onChange={(e) => setSaloonSfx(e.target.checked)} />
+          <span>🎹 Saloon Stingers &amp; Coins</span>
+        </label>
+        {onToggleBlind && (
+          <label className="fuse-sw">
+            <input type="checkbox" checked={!!blindOn} data-testid="fuse-play-blind" onChange={(e) => onToggleBlind(e.target.checked)} />
+            <span>🙈 Play Blind</span>
+          </label>
+        )}
       </div>
     </div>
   );

@@ -15,7 +15,10 @@ import { sfx } from "../audio/sfx";
 import { shareRecap } from "../lib/recap";
 import type { TableState, RoomMeta } from "../lib/types";
 import { SpeedDial, useApplySavedSpeed } from "../components/SpeedDial";
-import { FuseBoardPanel, useApplySavedFuse } from "../components/FuseBoard";
+import { FuseBoardPanel, useApplySavedFuse, useFuseBoard } from "../components/FuseBoard";
+import { PubBackdrop } from "../components/PubBackdrop";
+import { fuseBoard } from "../lib/fuseBoard";
+import { getCoachTip } from "../lib/coach";
 
 export default function PlayApp() {
   const params = new URLSearchParams(location.search);
@@ -65,25 +68,39 @@ function Game({ hello }: { hello: Hello }) {
   useEffect(() => { if (seated) send({ t: "avatar", avatar: profileToAvatar(loadProfile()) }); }, [seated, send]);
   const [showChat, setShowChat] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const fuse = useFuseBoard();
   if (fatal) return <div className="lobby"><Logo size={32} /><p className="err">{fatal}</p><a className="big-btn" href="/play">Back to lobby</a></div>;
   if (!state || !room) return <div className="lobby"><Logo size={32} /><p>Shuffling up and dealing…</p></div>;
   const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
+  const isBlind = !!(me?.isBlind && me.inHand && !me.folded && state.phase !== "showdown");
+  const blindPref = !!(me?.blindPref || isBlind);
+  const coachTip = fuse.coachOn ? getCoachTip(state) : null;
+  const toggleBlind = (on: boolean) => { sfx.unlock(); send({ t: "setBlind", on }); };
+  const peekNow = () => { sfx.unlock(); sfx.flick(); send({ t: "peekCards" }); };
   const inviteUrl = location.origin + "/play?room=" + room.code;
   return (
-    <div className="play" data-testid="play-screen">
-      <TopBar right={<>{room.mode !== "solo" && <button className="code-chip" onClick={() => setShowInvite(true)} data-testid="room-code">Room {room.code} · Invite</button>}<button className="ibtn" onClick={() => setShowChat(!showChat)} title="Chat">💬</button>{state.youSeat >= 0 && <button className="head-profile" data-testid="play-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}</>}
-        settingsExtra={<><SpeedDial room={room} send={send} canChange={room.isHost} /><FuseBoardPanel room={room} send={send} canChange={room.isHost} />{room.isHost ? <HostTools s={state} room={room} send={send} /> : null}</>} />
+    <div className={"play theme-" + fuse.theme} data-testid="play-screen" data-theme={fuse.theme}>
+      <TopBar right={<>{room.mode !== "solo" && <button className="code-chip" onClick={() => setShowInvite(true)} data-testid="room-code">Room {room.code} · Invite</button>}<button className={"ibtn" + (fuse.coachOn ? " on" : " off")} onClick={() => fuseBoard.set({ coachOn: !fuse.coachOn })} title="Toggle Poker Coach Hints" data-testid="btn-coach-toggle">💡</button><button className="ibtn" onClick={() => setShowChat(!showChat)} title="Chat">💬</button>{state.youSeat >= 0 && <button className="head-profile" data-testid="play-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}</>}
+        settingsExtra={<><SpeedDial room={room} send={send} canChange={room.isHost} /><FuseBoardPanel room={room} send={send} canChange={room.isHost} blindOn={blindPref} onToggleBlind={toggleBlind} />{room.isHost ? <HostTools s={state} room={room} send={send} /> : null}</>} />
       <main className="play-main">
-        <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} emojis={emojis} />
+        <PubBackdrop />
+        <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} emojis={emojis} onPeek={peekNow} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
         {showChat && <div className="chat-pop"><ChatPanel chat={chat} send={send} /></div>}
       </main>
       <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} />
       {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={(p) => { setProf(p); saveProfile(p); send({ t: "avatar", avatar: profileToAvatar(p) }); }} onClose={() => setEditProf(false)} />}
       <footer className="play-foot">
+        {state.youSeat >= 0 && (
+          <div className="play-helpers">
+            <button className={"blind-btn" + (blindPref ? " on" : "")} data-testid="btn-play-blind" onClick={() => toggleBlind(!blindPref)}>{blindPref ? "🙈 Blind: ON" : "🙈 Play Blind"}</button>
+            {isBlind && <button className="peek-btn" data-testid="btn-peek" onClick={peekNow}>👀 Peek</button>}
+            {coachTip && <div className={"coach-tip " + coachTip.tone} data-testid="coach-tip"><b>💡 {coachTip.badge}:</b> {coachTip.text}</div>}
+          </div>
+        )}
         {state.legal ? <ActionBar legal={state.legal} send={send} /> : (
           <div className="status-row">
-            <span className="hint" data-testid="hand-hint">{state.hint ? "🃏 " + state.hint : ""}</span>
+            <span className="hint" data-testid="hand-hint">{isBlind ? "🙈 Playing Blind" : state.hint ? "🃏 " + state.hint : ""}</span>
             <span className="status">{statusText(state)}</span>
             {me?.busted && <button className="big-btn small" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>Free Rebuy ({state.startingStack.toLocaleString()})</button>}
             {room.isHost && (state.phase === "waiting" || (state.phase === "showdown" && !room.autoDeal)) && <button className="big-btn small" data-testid="btn-deal" onClick={() => send({ t: "start" })}>Deal Hand</button>}
@@ -91,7 +108,7 @@ function Game({ hello }: { hello: Hello }) {
             {state.phase === "showdown" && <button className="big-btn small ghost" data-testid="btn-recap" onClick={async () => { setToast(await shareRecap(state)); setTimeout(() => setToast(null), 2500); }}>Share Hand Recap</button>}
           </div>
         )}
-        {state.legal && state.hint && <div className="hint-mini">🃏 {state.hint}</div>}
+        {state.legal && (isBlind ? <div className="hint-mini">🙈 Playing Blind — tap cards or 👀 Peek anytime</div> : state.hint ? <div className="hint-mini">🃏 {state.hint}</div> : null)}
         <EmoteBar send={send} />
       </footer>
       {(error || toast) && <div className="toast">{error || toast}</div>}

@@ -189,6 +189,14 @@ class Room {
         if (!r.ok) return send(c, { t: "error", error: r.error });
         this.afterChange(); return;
       }
+      case "peekCards": { // v1.5 Play Blind: player peeked at their hole cards
+        if (seat >= 0 && t.peekCards(seat)) this.broadcast();
+        return;
+      }
+      case "setBlind": { // v1.5 Play Blind toggle from /play or /hand
+        if (seat >= 0 && t.setBlindPref(seat, !!m.on)) this.broadcast();
+        return;
+      }
       case "start": if (!this.isHostAction(c) && !(seat >= 0 && t.players().every((p) => p.isBot || !p.connected || p.id === c.playerId))) return send(c, { t: "error", error: "Only the host can deal" });
         if (!this.startHand()) send(c, { t: "error", error: "Need at least 2 players with chips — tap Fill Seats with Bots!" });
         this.autoDeal = m.autoDeal ?? true; this.broadcast(); return;
@@ -296,7 +304,7 @@ export function attach(ws: WebSocket) {
       if (!room) { send(c, { t: "error", error: "Room " + (code || "????") + " not found — check the 4-letter code", fatal: true }); return; }
       room.join(c);
       if (m.spectate) c.role = "spectator";
-      else { c.role = "player"; if (room.seatHuman(c) < 0) { c.role = "spectator"; send(c, { t: "error", error: "Table full — you're watching for now" }); } }
+      else { c.role = "player"; const seatedAt = room.seatHuman(c); if (seatedAt < 0) { c.role = "spectator"; send(c, { t: "error", error: "Table full — you're watching for now" }); } else if (mode === "hand") { room.table.setBlindPref(seatedAt, true); } }
       send(c, { t: "welcome", room: room.code, playerId: c.playerId, role: c.role, mode: room.mode, chat: room.chat });
       room.sendAll({ t: "chat", from: "Dealer", text: c.name + " sat down at the table 👋", at: Date.now() });
       if (room.autoDeal && !room.table.inProgress() && !room.dealTimer && room.table.eligibleToPlay() >= 2) room.scheduleDeal(1500);
