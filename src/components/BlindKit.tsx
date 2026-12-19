@@ -1,7 +1,7 @@
 // v1.8: blinds kit — dark sunglasses over the portrait's eyes + a small white cane with red tip at the portrait corner.
 export function BlindKit({ kind }: { kind: "sb" | "bb" | "play" }) {
   return (
-    <span className={"blind-kit " + kind} data-testid="blind-kit" data-blind-kind={kind} aria-hidden="true">
+    <span className={"blind-kit bk-" + kind} data-testid="blind-kit" data-blind-kind={kind} aria-hidden="true">
       <svg className="bk-glasses" viewBox="0 0 64 20" preserveAspectRatio="xMidYMid meet">
         <path d="M2 6 L14 4" stroke="#111" strokeWidth="2.2" strokeLinecap="round" />
         <path d="M62 6 L50 4" stroke="#111" strokeWidth="2.2" strokeLinecap="round" />

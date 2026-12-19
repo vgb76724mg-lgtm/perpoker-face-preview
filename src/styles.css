@@ -33,7 +33,7 @@ button{font:inherit;cursor:pointer}a{color:#ffd54f}
 .felt{position:absolute;inset:12% 6% 14% 6%;border-radius:50%/48%;background:radial-gradient(ellipse at 50% 40%,#2e9d5b,#16683a 55%,#0b3d22);border:14px solid #5d3a1a;box-shadow:inset 0 0 40px #0009,0 0 0 4px #c8a165,0 18px 40px #000c}
 .felt-inner{position:absolute;inset:6%;border:2px solid #ffffff22;border-radius:50%}
 .felt-brand{position:absolute;top:16%;width:100%;text-align:center;font-weight:900;letter-spacing:3px;color:#ffffff30;font-size:clamp(8px,1.4vw,14px)}
-.board{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;gap:5px}
+.board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:5px}
 .card-slot{border:2px dashed #ffffff30;border-radius:8%}
 .pcard{filter:drop-shadow(0 3px 4px #0008);flex:none}.pcard.dim{opacity:.4}
 .deal-in{animation:dealIn .35s ease-out}@keyframes dealIn{from{transform:translateY(-30px) rotate(-12deg) scale(.6);opacity:0}to{transform:none;opacity:1}}
@@ -120,7 +120,7 @@ button{font:inherit;cursor:pointer}a{color:#ffd54f}
   .felt-wrap{aspect-ratio:.72/1;width:min(100%,calc((100dvh - 208px) * .72));max-height:100%}
   .felt{inset:12% 11% 14% 11%;border-radius:46%/50%;border-width:10px}
   .pot{top:15%;padding:3px 10px;font-size:12px}
-  .board{top:53%;gap:3px}
+  .board{top:57%;gap:3px}
   .result-banner{top:72%;font-size:11px;padding:4px 10px}
   .seat-name{font-size:11px;max-width:66px;overflow:hidden;text-overflow:ellipsis}.seat-stack{font-size:11px}.seat-body{padding:2px 7px 2px 2px;gap:4px}
   .puck{right:-9px;top:-7px;width:20px;height:20px;font-size:11px}
@@ -416,7 +416,8 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 /* blinds kit: sunglasses over the eyes + small white cane at the portrait corner */
 .blind-kit{position:absolute;inset:0;pointer-events:none;z-index:3}
 .bk-glasses{position:absolute;left:8%;width:84%;top:27%;height:26%;overflow:visible;filter:drop-shadow(0 1px 1px #000a)}
-.bk-cane{position:absolute;right:-22%;bottom:-14%;width:34%;height:92%;overflow:visible;transform:rotate(14deg);transform-origin:50% 100%;filter:drop-shadow(0 1px 2px #000b)}
+/* v1.8d: cane tucked on the outer/upper LEFT of the portrait, angled outward, so it never covers the name or chip-stack amount on the right */
+.bk-cane{position:absolute;left:-16%;top:-40%;width:22%;height:56%;overflow:visible;transform:scaleX(-1) rotate(28deg);transform-origin:50% 100%;filter:drop-shadow(0 1px 2px #000b)}
 .felt-wrap.big .action-badge{font-size:19px;padding:4px 15px;margin-top:12px;border-width:2px}
 .felt-wrap.big .action-badge.allin{font-size:21px}
 .felt-wrap.big .blind-tag{font-size:15px;top:-13px}
@@ -458,3 +459,29 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 /* v1.8c: PLAYING BLIND face-down cards sit pushed slightly toward the centre of the felt; glide back on Look / showdown */
 .seat-cards{transition:transform .45s cubic-bezier(.22,.8,.3,1)}
 .seat-cards.blind-pushed{z-index:1}
+
+
+/* ===== v1.8d: hole cards sit closer to the felt than the portrait / name plate / pills ===== */
+/* Top seat: plate + pills on the outer top, cards below them toward the felt */
+.seat.side-t{flex-direction:column-reverse}
+.seat.side-t .seat-cards{margin-bottom:0;margin-top:-6px}
+/* Left seats: plate on the outer left, cards to its right toward the felt */
+.seat.side-l{flex-direction:row-reverse;align-items:center;gap:4px}
+.seat.side-l .seat-cards{margin-bottom:0}
+/* Right seats: plate on the outer right, cards to its left toward the felt */
+.seat.side-r{flex-direction:row;align-items:center;gap:4px}
+.seat.side-r .seat-cards{margin-bottom:0}
+.seat.side-l .blind-pill,.seat.side-r .blind-pill,.seat.side-t .blind-pill{margin-top:0}
+.seat.side-l .action-badge,.seat.side-r .action-badge,.seat.side-t .action-badge{margin-top:0}
+.seat.side-t .blind-pill,.seat.side-t .action-badge{margin-bottom:6px}
+/* v1.8d: placed street bets glide into the centre pot during the street pause */
+.bet{transition:left .7s cubic-bezier(.3,.7,.3,1),top .7s cubic-bezier(.3,.7,.3,1)}
+.bet.raked{z-index:2}
+.seat-plate{position:relative;display:flex;flex-direction:column;align-items:center}
+.seat.side-l .seat-plate,.seat.side-r .seat-plate{flex:none}
+/* v1.8d: side seats now carry their cards inward, so nudge the whole side seat back on-screen on phones */
+@media (max-width:600px){
+  .seat.side-l{margin-left:31px}
+  .seat.side-r{margin-left:-24px}
+  .pot{top:23%}
+}

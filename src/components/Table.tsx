@@ -2,7 +2,7 @@ import type { TableState, Banter, EmojiPop } from "../lib/types";
 import { PlayingCard } from "./Card";
 import { Avatar } from "./Avatar";
 import { FeltDecor, RailPins } from "./Decor";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useChipTosses, ChipTossLayer } from "./ChipToss";
 import { useFuseBoard } from "./FuseBoard";
 import type { SeatSpread } from "../lib/fuseBoard";
@@ -49,9 +49,39 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
   // v1.4/v1.4b chip tosses + pot pulse (respecting Fuse Board holdMs & ON/OFF)
   const [potPulse, setPotPulse] = useState(0);
   const kitSeats = new Set(blindKitSeats(s));
+  // v1.8d: during the street pause every placed bet pill glides into the centre and gathers in the open felt between the POT and the board.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [, setRakeTick] = useState(0);
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current; if (!wrap) return;
+    const bets = [...wrap.querySelectorAll<HTMLElement>(".bet")];
+    if (!s.streetHeld) { bets.forEach((b) => { b.style.removeProperty("--rx"); b.style.removeProperty("--ry"); }); return; }
+    const wr = wrap.getBoundingClientRect();
+    const pot = wrap.querySelector<HTMLElement>('[data-testid="pot"]')?.getBoundingClientRect();
+    const board = wrap.querySelector<HTMLElement>('[data-testid="board"]')?.getBoundingClientRect();
+    const n = bets.length; if (!n) return;
+    const eh = bets[0].offsetHeight || 30, ew = Math.max(...bets.map((b) => b.offsetWidth || 50));
+    const top = pot ? pot.bottom - wr.top + 6 : wr.height * 0.28;
+    const bot = board ? board.top - wr.top - 6 : wr.height * 0.45;
+    const gap = 6;
+    const perRow = Math.max(1, Math.min(n, Math.floor((wr.width * 0.8 + gap) / (ew + gap))));
+    const rows = Math.ceil(n / perRow);
+    const blockH = rows * eh + (rows - 1) * gap;
+    const startY = Math.max(top, Math.min(bot - blockH, (top + bot) / 2 - blockH / 2));
+    bets.forEach((b, j) => {
+      const row = Math.floor(j / perRow), col = j % perRow;
+      const inRow = Math.min(perRow, n - row * perRow);
+      const rowW = inRow * ew + (inRow - 1) * gap;
+      const x = wr.width / 2 - rowW / 2 + col * (ew + gap) + ew / 2;
+      const y = startY + row * (eh + gap) + eh / 2;
+      b.style.setProperty("--rx", ((x / wr.width) * 100).toFixed(2) + "%");
+      b.style.setProperty("--ry", ((y / wr.height) * 100).toFixed(2) + "%");
+    });
+  });
+  useLayoutEffect(() => { const f = () => setRakeTick((n) => n + 1); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   const tosses = useChipTosses(s, () => { setPotPulse((n) => n + 1); }, { enabled: fuse.chipTossesOn, holdMs: fuse.tossHoldMs });
   return (
-    <div className={"felt-wrap" + (big ? " big" : "")} data-testid="poker-table" data-spread={fuse.seatSpread}>
+    <div ref={wrapRef} className={"felt-wrap" + (big ? " big" : "")} data-testid="poker-table" data-spread={fuse.seatSpread}>
       <div className="felt">
         <div className="felt-inner" />
         <FeltDecor big={big} />
@@ -99,6 +129,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
                   : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : isHero ? 46 : tall ? 28 : 32} />) : null}
                 {isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 && <span className="peek-tap-tag">👀 Look</span>}
               </div>
+              <div className="seat-plate">
               <div className="seat-body">
                 <span className="avatar-wrap">
                   <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 76 : isHero ? (tall ? 46 : 58) : (tall ? 40 : 50)} active={active} avatar={p.avatar} />
@@ -115,10 +146,11 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
               {p.isBlind && p.inHand && !p.folded && s.phase !== "showdown" && <div className="blind-pill" data-testid={"blind-badge-" + i}>🙈 PLAYING BLIND</div>}
               {pill && <div key={p.lastAction} className={"action-badge " + pill.kind} data-testid={"action-" + i} data-kind={pill.kind}>{pill.label}</div>}
               {p.handName && s.phase === "showdown" && <div className="hand-name">{p.handName}</div>}
+              </div>
               {(emojis[i] || []).length > 0 && <div className="emoji-pops" data-testid={"emoji-pops-" + i}>{(emojis[i] || []).map((e) => <span key={e.id} className="emoji-pop" data-testid="emoji-pop">{e.emoji}</span>)}</div>}
               {bub && <div className="bubble" data-testid="bubble">{bub.text}</div>}
             </div>
-            {p.bet > 0 && <div className="bet" data-bet-seat={i} style={{ left: bx + "%", top: by + "%" }}><ChipStack amount={p.bet} big={big} /></div>}
+            {p.bet > 0 && <div className={"bet" + (s.streetHeld ? " raked" : "")} data-bet-seat={i} style={s.streetHeld ? { left: "var(--rx, 50%)", top: "var(--ry, 34%)" } : { left: bx + "%", top: by + "%" }}><ChipStack amount={p.bet} big={big} /></div>}
           </div>
         );
       })}
