@@ -56,6 +56,13 @@ function Hand({ hello }: { hello: Hello }) {
   const [goBlind, setGoBlind] = useState(false);
   const gbPhase = state?.phase; const gbHand = state?.handNo;
   useEffect(() => { if (gbPhase === "showdown" || gbPhase === "waiting") setGoBlind(false); }, [gbPhase, gbHand]);
+  // OLL-354: sync MY Go Blind / Peek state to the server so the TV + other phones show my 🙈 BLIND seat badge.
+  const gbSent = useRef(false);
+  const gbSeated = !!state && state.youSeat >= 0;
+  useEffect(() => {
+    if (goBlind && !gbSent.current) { gbSent.current = true; send({ t: "setPlayingBlind", on: true }); }
+    else if (!goBlind && gbSent.current) { gbSent.current = false; send({ t: "setPlayingBlind", on: false }); }
+  }, [goBlind, gbHand, gbSeated, send]);
   const revealed = (locked || holding) && !goBlind;
 
   // v1.5 Play Blind on /hand: tell server when player actually peeks (hold or Lock Open) so TV clears their 🙈 BLIND badge
@@ -163,7 +170,7 @@ function Hand({ hello }: { hello: Hello }) {
           </div>
         )}
       </div>
-      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind, onToggle: () => setGoBlind((b) => !b) } : null} />
+      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind || isBlind, onToggle: () => { if (localBlind || isBlind) { setGoBlind(false); if (isBlind) send({ t: "peekCards" }); } else setGoBlind(true); } } : null} />
       {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={applyProfile} onClose={() => setEditProf(false)} />}
       {error && <div className="toast">{error}</div>}
     </div>

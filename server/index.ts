@@ -12,6 +12,25 @@ const dist = [path.resolve(here, "../dist"), path.resolve(process.cwd(), "dist")
 const app = express();
 app.disable("x-powered-by");
 app.get("/healthz", (_req, res) => { res.json({ ok: true, rooms: roomCount(), realMoney: false }); });
+// OLL-354: emoji feedback votes (in-memory, capped 200) + best-effort JSONL log on disk (Bingo OLL-349 pattern).
+const feedbackVotes: Record<string, string>[] = [];
+const FEEDBACK_MOODS = ["love", "happy", "meh", "unsure", "grumpy"];
+app.post("/api/feedback", express.json({ limit: "4kb" }), (req, res) => {
+  const b = req.body && typeof req.body === "object" ? req.body : {};
+  const mood = String(b.mood || "");
+  if (!FEEDBACK_MOODS.includes(mood)) return res.status(400).json({ ok: false, error: "bad mood" });
+  const str = (v: unknown, n: number) => String(v == null ? "" : v).trim().slice(0, n);
+  const entry = { ts: new Date().toISOString(), mood, note: str(b.note, 180), page: str(b.page, 60), player: str(b.player, 24), room: str(b.room, 8) };
+  feedbackVotes.push(entry);
+  if (feedbackVotes.length > 200) feedbackVotes.splice(0, feedbackVotes.length - 200);
+  try { fs.appendFileSync(process.env.FEEDBACK_LOG || "/tmp/perpoker_face_feedback.jsonl", JSON.stringify(entry) + "\n"); } catch { /* best effort */ }
+  res.json({ ok: true });
+});
+app.get("/api/feedback", (_q, res) => {
+  const summary: Record<string, number> = { love: 0, happy: 0, meh: 0, unsure: 0, grumpy: 0 };
+  for (const v of feedbackVotes) summary[v.mood] = (summary[v.mood] || 0) + 1;
+  res.set("Cache-Control", "no-store").json({ count: feedbackVotes.length, summary, recent: feedbackVotes.slice(-50).reverse() });
+});
 app.use(express.static(dist, { index: false, maxAge: "1h" }));
 app.get(["/", "/play", "/tv", "/hand"], (_req, res) => { res.sendFile(path.join(dist, "index.html")); });
 app.use((_req, res) => { res.status(404).send("Not found"); });

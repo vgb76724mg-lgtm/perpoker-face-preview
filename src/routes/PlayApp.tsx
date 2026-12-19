@@ -11,6 +11,7 @@ import { ChatPanel, EmoteBar } from "../components/Chat";
 import { Bubbles } from "../components/Bubbles";
 import { QR } from "../components/QR";
 import { FreeBadge, Logo } from "../components/Badge";
+import { FeedbackPop, noteHandFinished } from "../components/FeedbackPop";
 import { BOT_STYLE } from "../lib/bots";
 import { hearth } from "../audio/hearth";
 import { Avatar } from "../components/Avatar";
@@ -81,6 +82,20 @@ function Game({ hello }: { hello: Hello }) {
   const [goBlind, setGoBlind] = useState(false);
   const gbPhase = state?.phase; const gbHand = state?.handNo;
   useEffect(() => { if (gbPhase === "showdown" || gbPhase === "waiting") setGoBlind(false); }, [gbPhase, gbHand]);
+  // OLL-354: sync MY Go Blind / Peek state to the server so every phone + the TV shows my 🙈 BLIND seat badge.
+  // OLL-354: count finished hands I was actually dealt into, for the spaced-out feedback pop-up.
+  const fbCounted = useRef<number>(-1);
+  const fbMe = state && state.youSeat >= 0 ? state.seats[state.youSeat] : null;
+  const fbDealt = !!fbMe && (fbMe.inHand || !!fbMe.folded || (fbMe.holeCount ?? 0) > 0);
+  useEffect(() => {
+    if (gbPhase === "showdown" && fbDealt && gbHand != null && fbCounted.current !== gbHand) { fbCounted.current = gbHand; noteHandFinished(); }
+  }, [gbPhase, gbHand, fbDealt]);
+  const gbSent = useRef(false);
+  const gbSeated = !!state && state.youSeat >= 0;
+  useEffect(() => {
+    if (goBlind && !gbSent.current) { gbSent.current = true; send({ t: "setPlayingBlind", on: true }); }
+    else if (!goBlind && gbSent.current) { gbSent.current = false; send({ t: "setPlayingBlind", on: false }); }
+  }, [goBlind, gbHand, gbSeated, send]);
   if (fatal) return <div className="lobby"><Logo size={32} /><p className="err">{fatal}</p><a className="big-btn" href="/play">Back to lobby</a></div>;
   if (!state || !room) return <div className="lobby"><Logo size={32} /><p>Shuffling up and dealing…</p></div>;
   const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
@@ -107,18 +122,18 @@ function Game({ hello }: { hello: Hello }) {
         settingsExtra={<><SpeedDial room={room} send={send} canChange={room.isHost} /><FuseBoardPanel room={room} send={send} canChange={room.isHost} blindOn={blindPref} onToggleBlind={toggleBlind} />{room.isHost ? <HostTools s={state} room={room} send={send} /> : null}</>} />
       <main className="play-main">
         <PubBackdrop />
-        <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} emojis={emojis} onPeek={peekNow} heroBlind={localBlind} onHeroUnblind={() => setGoBlind(false)} />
+        <PokerTableView s={state} heroSeat={state.youSeat} banter={banter} emojis={emojis} onPeek={peekNow} heroBlind={localBlind} onHeroUnblind={() => { setGoBlind(false); if (isBlind) send({ t: "peekCards" }); }} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
         {showChat && <div className="chat-pop"><ChatPanel chat={chat} send={send} /></div>}
       </main>
-      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind, onToggle: () => setGoBlind((b) => !b) } : null} />
-      {localBlind && <div className="blind-corner-pill" data-testid="blind-corner">🙈 BLIND</div>}
+      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind || isBlind, onToggle: () => { if (localBlind || isBlind) { setGoBlind(false); if (isBlind) send({ t: "peekCards" }); } else setGoBlind(true); } } : null} />
+      {(localBlind || isBlind) && <div className="blind-corner-pill" data-testid="blind-corner">🙈 BLIND</div>}
       {state.youSeat >= 0 && <InviteFriendButton game="Perpoker Face" getUrl={() => inviteUrl} className="friend-nudge" label="+ Friend" testId="btn-friend-nudge" />}
       {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={(p) => { setProf(p); saveProfile(p); send({ t: "avatar", avatar: profileToAvatar(p) }); }} onClose={() => setEditProf(false)} />}
       <footer className="play-foot">
         {me && me.holeCount > 0 && (
           <div className={"hero-fan" + (me.folded ? " folded" : "") + (localBlind ? " local-blind" : "")} data-testid="hero-fan" data-local-blind={localBlind ? "1" : "0"}
-            onClick={localBlind ? () => setGoBlind(false) : isBlind ? peekNow : undefined} title={hideMine ? "Tap to look at your cards" : undefined}>
+            onClick={localBlind ? () => { setGoBlind(false); if (isBlind) send({ t: "peekCards" }); } : isBlind ? peekNow : undefined} title={hideMine ? "Tap to look at your cards" : undefined}>
             {me.hole.length === 2 && !hideMine
               ? me.hole.map((c, i) => <PlayingCard key={c} card={c} w={64} bigIndex className={"fan-c fan-c" + i} />)
               : [0, 1].map((j) => <PlayingCard key={j} faceDown w={64} className={"fan-c fan-c" + j} />)}
@@ -145,6 +160,7 @@ function Game({ hello }: { hello: Hello }) {
         {state.legal && localBlind && !isBlind ? <div className="hint-mini">🙈 Playing Blind — tap 👀 Peek or your cards to reveal</div> : state.legal && (isBlind ? <div className="hint-mini">🙈 Playing Blind — tap cards or 👀 Look at Cards to reveal</div> : state.hint ? <div className="hint-mini">🃏 {state.hint}</div> : null)}
         <EmoteBar send={send} />
       </footer>
+      <FeedbackPop />
       {(error || toast) && <div className="toast">{error || toast}</div>}
       {showInvite && (
         <div className="drawer-bg" onClick={() => setShowInvite(false)}>

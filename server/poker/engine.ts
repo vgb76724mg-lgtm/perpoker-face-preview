@@ -318,6 +318,17 @@ export class PokerTable {
   /** v1.5b Deal Blind: preference for NEW hands only. Toggling it never changes the current hand's
    *  cards (never flips already-seen cards face-down, and never reveals a blind hand). A blind hand
    *  is only revealed one-way by peekCards ("Look at Cards"), or at showdown. */
+  /** OLL-354: "Go Blind" / "Peek" pill — share MY current-hand blind state with the table so every
+   *  seat pill can show the compact 🙈 BLIND badge. Only flips the badge flag; cards are never revealed to others. */
+  setPlayingBlind(seat: number, on: boolean): boolean {
+    const p = this.seats[seat];
+    if (!p) return false;
+    if (on && (!this.inProgress() || !p.inHand || p.folded)) return false;
+    if (p.isBlind === on) return false;
+    p.isBlind = on;
+    return true;
+  }
+
   setBlindPref(seat: number, on: boolean): boolean {
     const p = this.seats[seat];
     if (!p) return false;

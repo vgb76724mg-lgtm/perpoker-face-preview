@@ -278,6 +278,10 @@ class Room {
         if (seat >= 0 && t.peekCards(seat)) this.broadcast();
         return;
       }
+      case "setPlayingBlind": { // OLL-354: Go Blind / Peek pill syncs this hand's blind badge to everyone
+        if (seat >= 0 && t.setPlayingBlind(seat, !!m.on)) this.broadcast();
+        return;
+      }
       case "setBlind": { // v1.5 Play Blind toggle from /play or /hand
         if (seat >= 0 && t.setBlindPref(seat, !!m.on)) this.broadcast();
         return;
