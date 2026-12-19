@@ -5,6 +5,8 @@ import { setFourColour, useFourColour } from "./Card";
 import { FreeBadge, Logo } from "./Badge";
 import { CheatSheetButton } from "./CheatSheet";
 import { hearth } from "../audio/hearth";
+import { aoa } from "../audio/aoa";
+import { FairgroundButton } from "./FairgroundButton";
 
 function useAudio() { const [, f] = useState(0); useEffect(() => sfx.subscribe(() => f((x) => x + 1)), []); return sfx.s; }
 function useHearth() { const [, f] = useState(0); useEffect(() => hearth.subscribe(() => f((x) => x + 1)), []); return hearth.s; }
@@ -24,6 +26,7 @@ export function AudioControls() {
       <button className={"ibtn" + (a.musicOn ? "" : " off")} onClick={() => { sfx.unlock(); sfx.set({ musicOn: !a.musicOn }); }} title="Music">🎵</button>
       <input className="vol" type="range" min={0} max={1} step={0.05} value={a.volume} onChange={(e) => sfx.set({ volume: Number(e.target.value) })} aria-label="Volume" />
       <HearthButton />
+      <FairgroundButton />
     </div>
   );
 }
@@ -41,6 +44,8 @@ export function SettingsDrawer({ onClose, extra }: { onClose: () => void; extra?
         <label className="row"><input type="checkbox" checked={a.musicOn} onChange={(e) => { sfx.unlock(); sfx.set({ musicOn: e.target.checked }); }} data-testid="set-music" /> 🎵 Lounge music loop</label>
         <label className="row"><input type="checkbox" checked={h.hearthOn} onChange={(e) => hearth.set({ hearthOn: e.target.checked })} data-testid="set-hearth" /> 🔥 Cosy Pub Hearth ambience (fire crackle)</label>
         <label className="row dial">🔥 Hearth volume: <b>{Math.round(h.hearthVol * 100)}%</b><input type="range" min={0} max={1} step={0.05} value={h.hearthVol} onChange={(e) => hearth.set({ hearthVol: Number(e.target.value) })} aria-label="Hearth volume" data-testid="set-hearth-vol" /></label>
+        <label className="row"><input type="checkbox" checked={aoa.fairOn} onChange={(e) => { aoa.unlock(); aoa.setFairground({ fairOn: e.target.checked }); }} data-testid="set-fairground" /> 🎡 Subtle seaside fairground ambience</label>
+        <label className="row dial">🎡 Fairground volume: <b>{Math.round(aoa.fairVol * 100)}%</b><input type="range" min={0} max={1} step={0.05} value={aoa.fairVol} onChange={(e) => aoa.setFairground({ fairVol: Number(e.target.value) })} aria-label="Fairground volume" data-testid="set-fairground-vol" /></label>
         <p className="muted small">The hearth has its own switch and volume, separate from the music and sound effects — mute the soundtrack to play your own music and the fire keeps crackling.</p>
         <h4>🎙️ Voice-lap trigger slots</h4>
         <p className="muted">Speech bubbles now — real voice clips drop straight into these slots later.</p>

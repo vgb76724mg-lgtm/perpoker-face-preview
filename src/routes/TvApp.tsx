@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { TvIntervalQr, useTvQrToggle } from "./TvIntervalQr";
+import { aoa } from "../audio/aoa";
 import { usePoker } from "../lib/socket";
 import { PokerTableView } from "../components/Table";
 import { QR } from "../components/QR";
@@ -14,12 +16,15 @@ import { PubBackdrop } from "../components/PubBackdrop";
 import { CheatSheetButton } from "../components/CheatSheet";
 import { hearth } from "../audio/hearth";
 import { SettingsDrawer } from "../components/TopBar";
+import { InviteFriendButton } from "../components/InviteFriend";
 
 export default function TvApp() {
+  useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
   useEffect(() => hearth.attach(), []); // v1.7 Cosy Pub Hearth ambience on /tv (single instance, stops on leave)
   const [settingsOpen, setSettingsOpen] = useState(false);
   const hello = useMemo(() => ({ mode: "tv" as const }), []);
   const { state, room, chat, banter, emojis, send } = usePoker(hello);
+  const [qrManual, setQrManual] = useTvQrToggle(state?.phase);
   const fuse = useFuseBoard();
   useApplySavedSpeed(room, send);
   useApplySavedFuse(room, send);
@@ -31,10 +36,11 @@ export default function TvApp() {
     <div className={"tv theme-" + fuse.theme} data-testid="tv-screen" data-theme={fuse.theme}>
       <div className="tv-main">
         <PubBackdrop big />
-        <div className="tv-head"><Logo size={30} /><FreeBadge /><CheatSheetButton /><AudioControls /><button className="ibtn" onClick={() => setSettingsOpen(true)} title="Settings" data-testid="btn-settings">⚙️</button></div>
+        <div className="tv-head"><Logo size={30} /><FreeBadge /><CheatSheetButton /><AudioControls /><button className={"ibtn tv-qr-toggle" + (qrManual ? " on" : "")} onClick={() => setQrManual(!(qrManual === null ? state.phase === "waiting" || state.phase === "showdown" : qrManual))} title="Show / hide big join QR" aria-pressed={qrManual === null ? state.phase === "waiting" || state.phase === "showdown" : qrManual} data-testid="tv-qr-toggle">📱 QR</button><button className="ibtn" onClick={() => setSettingsOpen(true)} title="Settings" data-testid="btn-settings">⚙️</button></div>
         {settingsOpen && <SettingsDrawer onClose={() => setSettingsOpen(false)} />}
         <PokerTableView s={state} big banter={banter} emojis={emojis} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
+        <TvIntervalQr url={handUrl} code={room.code} phase={state.phase} game="Perpoker Face" manual={qrManual} />
         <div className="tv-status">{statusText(state)}</div>
       </div>
       <aside className="tv-side">
@@ -42,6 +48,7 @@ export default function TvApp() {
           <QR url={handUrl} size={250} testId="tv-qr" />
           <div className="tv-code" data-testid="tv-code">{room.code}</div>
           <div className="tv-scan">📱 Scan on your phone to get your private cards!</div>
+          <InviteFriendButton game="Perpoker Face" getUrl={() => handUrl} />
         </div>
         <div className="tv-controls">
           <button className="big-btn" data-testid="tv-start" onClick={() => host({ t: "start" })} disabled={state.phase !== "waiting" && state.phase !== "showdown"}>▶ Start Hand</button>

@@ -8,6 +8,7 @@ import { useFuseBoard } from "./FuseBoard";
 import type { SeatSpread } from "../lib/fuseBoard";
 import { actionPill, blindKitSeats } from "../lib/actionPill";
 import { BlindKit } from "./BlindKit";
+import { showdownFx, winnerCallouts, winnerPill } from "../lib/showdownFx";
 
 const POS_WIDE: Record<SeatSpread, number[][]> = {
   compact: [[50, 84], [12, 63], [16, 19], [50, 6], [84, 19], [88, 63]],
@@ -41,10 +42,11 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
   const rot = heroSeat >= 0 ? heroSeat : 0;
   const tall = !big && typeof window !== "undefined" && window.innerWidth < 600;
   const POS = (tall ? POS_TALL : big ? POS_TV : POS_WIDE)[fuse.seatSpread];
-  const winners = new Set(s.summary?.winners.map((w) => w.seat) || []);
-  // v1.3: highlight the winning 5 cards (from showdown reveals) on the board
-  const bestCards = new Set<string>();
-  if (s.phase === "showdown" && s.summary?.showdown) for (const rv of s.summary.revealed) if (winners.has(rv.seat)) for (const c of rv.best || []) bestCards.add(c);
+  // Showdown spotlight: winning seats + the exact 5 cards of the winning hand(s) (same data on /play, /tv and multiplayer).
+  const fx = showdownFx(s);
+  const winners = fx.winners;
+  const bestCards = fx.best;
+  const dimLosers = fx.hasBest;
   const cw = big ? 92 : tall ? 38 : 46;
   // v1.4/v1.4b chip tosses + pot pulse (respecting Fuse Board holdMs & ON/OFF)
   const [potPulse, setPotPulse] = useState(0);
@@ -87,12 +89,12 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         <FeltDecor big={big} />
         <RailPins big={big} />
         <div className="board" data-testid="board">
-          {[0, 1, 2, 3, 4].map((i) => s.board[i] ? <PlayingCard key={i + s.board[i]} card={s.board[i]} w={cw} className="deal-in" highlight={bestCards.has(s.board[i])} /> : <div key={i} className="card-slot" style={{ width: cw, height: cw * 1.4 }} />)}
+          {[0, 1, 2, 3, 4].map((i) => s.board[i] ? <PlayingCard key={i + s.board[i]} card={s.board[i]} w={cw} className="deal-in" highlight={bestCards.has(s.board[i])} dim={dimLosers && !bestCards.has(s.board[i])} /> : <div key={i} className="card-slot" style={{ width: cw, height: cw * 1.4 }} />)}
         </div>
         <div className={"pot" + (potPulse ? " pot-pulse" : "")} key={"pot" + potPulse} data-testid="pot">POT <b>{s.pot.toLocaleString()}</b>{s.phase !== "waiting" && <span className="blinds"> · Blinds {s.smallBlind}/{s.bigBlind}</span>}</div>
         {s.phase === "showdown" && s.summary && (
-          <div className="result-banner" data-testid="result-banner">
-            {s.summary.winners.map((w) => <div key={w.seat}>🏆 <b>{w.name}</b> wins {w.amount.toLocaleString()}{w.handName ? " — " + w.handName : ""}</div>)}
+          <div className={"result-banner winner-callout" + (dimLosers ? " below-board" : "")} data-testid="result-banner">
+            {winnerCallouts(s, heroSeat).map((line, j) => <div key={j}><b>{line}</b></div>)}
           </div>
         )}
         {s.phase === "waiting" && <div className="result-banner waiting">Waiting for the deal…</div>}
@@ -116,7 +118,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         const pushX = Math.round((vx / vlen) * pushPx * 10) / 10, pushY = Math.round((vy / vlen) * pushPx * 10) / 10;
         return (
           <div key={i}>
-            <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "") + (kitSeats.has(i) ? " on-blind" : "") + (k === 1 || k === 2 ? " side-l" : k === 4 || k === 5 ? " side-r" : k === 3 ? " side-t" : " side-b")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
+            <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (fx.active && !winners.has(i) && p.inHand ? " showdown-loser" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "") + (kitSeats.has(i) ? " on-blind" : "") + (k === 1 || k === 2 ? " side-l" : k === 4 || k === 5 ? " side-r" : k === 3 ? " side-t" : " side-b")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
               <div className={"seat-cards" + (pushedBlind ? " blind-pushed" : "") + (isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 ? " blind-clickable" : "")}
                 onClick={isHero && p.isBlind && s.phase !== "showdown" && onPeek ? onPeek : undefined}
                 title={isHero && p.isBlind && s.phase !== "showdown" ? "Tap to look at your cards" : undefined}
@@ -125,7 +127,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
                 data-pushed={pushedBlind ? "1" : "0"}
                 style={pushedBlind ? { transform: `translate(${pushX}px, ${pushY}px)` } : undefined}>
                 {p.hole.length === 2 && (showHeroCards || !isHero) && !(isHero && p.isBlind && s.phase !== "showdown")
-                  ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 48 : tall ? 34 : 38} className="deal-in" highlight={s.phase === "showdown" && winners.has(i) && !!s.summary?.revealed.find((rv) => rv.seat === i)?.best?.includes(c)} />)
+                  ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 48 : tall ? 34 : 38} className="deal-in" highlight={bestCards.has(c)} dim={dimLosers && !bestCards.has(c)} />)
                   : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : isHero ? 46 : tall ? 28 : 32} />) : null}
                 {isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 && <span className="peek-tap-tag">👀 Look</span>}
               </div>
@@ -146,6 +148,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
               {p.isBlind && p.inHand && !p.folded && s.phase !== "showdown" && <div className="blind-pill" data-testid={"blind-badge-" + i}>🙈 PLAYING BLIND</div>}
               {pill && <div key={p.lastAction} className={"action-badge " + pill.kind} data-testid={"action-" + i} data-kind={pill.kind}>{pill.label}</div>}
               {p.handName && s.phase === "showdown" && <div className="hand-name">{p.handName}</div>}
+              {winners.has(i) && <div className="winner-pill" data-testid={"winner-pill-" + i}>{winnerPill(fx, i)}</div>}
               </div>
               {(emojis[i] || []).length > 0 && <div className="emoji-pops" data-testid={"emoji-pops-" + i}>{(emojis[i] || []).map((e) => <span key={e.id} className="emoji-pop" data-testid="emoji-pop">{e.emoji}</span>)}</div>}
               {bub && <div className="bubble" data-testid="bubble">{bub.text}</div>}

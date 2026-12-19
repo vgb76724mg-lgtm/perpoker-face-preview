@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { TableState, RoomMeta, ChatMsg, Banter, EmojiPop } from "./types";
 import { sfx } from "../audio/sfx";
+import { aoa } from "../audio/aoa";
 import { voiceSlots } from "../audio/voiceSlots";
 
 export function playerId(): string {
@@ -94,7 +95,9 @@ export function usePoker(hello: Hello | null) {
 }
 
 function diffSounds(a: TableState | null, b: TableState) {
-  if (!a || a.handNo !== b.handNo) { if (b.phase === "preflop") { sfx.deal(Math.min(6, b.seats.filter((s) => s?.inHand).length) * 2); sfx.saloonDealSting(b.handNo); if (b.sbSeat >= 0 || b.bbSeat >= 0) sfx.caneTap(); } return; }
+  if (!a || a.handNo !== b.handNo) { if (b.phase === "preflop") { sfx.deal(Math.min(6, b.seats.filter((s) => s?.inHand).length) * 2); sfx.saloonDealSting(b.handNo); if (b.sbSeat >= 0 || b.bbSeat >= 0) sfx.caneTap(); }
+    if (!a && b.phase !== "waiting") aoa.playTokenDrop(); // brass token drop when you sit down / join the table
+    return; }
   if (b.board.length > a.board.length) sfx.deal(b.board.length - a.board.length);
   b.seats.forEach((s, i) => {
     const o = a.seats[i];
@@ -104,7 +107,8 @@ function diffSounds(a: TableState | null, b: TableState) {
     else if (act.startsWith("FOLD")) sfx.fold();
     else if (act.startsWith("ALL-IN")) { /* stinger comes from fx */ sfx.chips(4); }
     else if (/^(CALL|BET|RAISE)/.test(act)) sfx.chips(act.startsWith("CALL") ? 2 : 3);
+    if (/^(CALL|BET|RAISE|ALL-IN)/.test(act)) aoa.playCoinClink(2); // brass coin clinks on bets / calls
   });
-  if (b.phase === "showdown" && a.phase !== "showdown") { const bigPot = b.pot >= b.bigBlind * 12 || !!b.summary?.showdown || !!b.summary?.events?.some((e) => e.kind === "allin"); sfx.saloonWin(bigPot); }
+  if (b.phase === "showdown" && a.phase !== "showdown") { const bigPot = b.pot >= b.bigBlind * 12 || !!b.summary?.showdown || !!b.summary?.events?.some((e) => e.kind === "allin"); sfx.saloonWin(bigPot); if (b.summary?.winners?.length !== 0) aoa.playCoinCascade(bigPot); } // coin cascade on the pot win
   if (b.legal && !a.legal) sfx.yourTurn();
 }

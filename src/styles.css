@@ -485,3 +485,79 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
   .seat.side-r{margin-left:-24px}
   .pot{top:23%}
 }
+
+/* One-tap Invite Friend (native share sheet, clipboard fallback) */
+.invite-friend-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:6px 12px;border-radius:999px;border:2px solid #ffd54f;background:linear-gradient(180deg,#2f7d4f,#1d5a37);color:#fff;font-weight:800;font-size:14px;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #0008}
+.invite-friend-btn:active{transform:translateY(1px)}
+.invite-friend-btn.compact{min-height:32px;padding:5px 9px;font-size:12px}
+.invite-friend-fb{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:120;background:#10261a;color:#fff;border:2px solid #ffd54f;border-radius:12px;padding:8px 14px;font-weight:800;font-size:16px;box-shadow:0 4px 14px #000a;pointer-events:none;max-width:92vw;text-align:center;word-break:break-all}
+.invite .invite-friend-btn{min-height:48px;font-size:18px;padding:10px 22px;margin-top:4px}
+
+/* ===== OLL-326 (Gavin 19 Dec 2026): showdown spotlight — winner seat + exact winning 5-card hand ===== */
+/* Winner seat: steady gold aura (no flicker) around the plate and avatar */
+.seat.winner .seat-body{animation:none;border-color:#ffd600;background:#3a2c00f0;box-shadow:0 0 0 3px #ffd600,0 0 20px 7px #ffd600cc,0 0 44px 16px #ff980077}
+.seat.winner .avatar{animation:winnerGlow 1.1s ease-in-out infinite alternate;outline:3px solid #ffd600;outline-offset:1px}
+@keyframes winnerGlow{from{filter:drop-shadow(0 0 6px #ffd600)}to{filter:drop-shadow(0 0 14px #ffea00) drop-shadow(0 0 22px #ffb300)}}
+.seat.winner{z-index:4}
+/* Crisp high-contrast 🏆 WINNER +amount pill (🏆 SPLIT +amount on a split pot) — steady, always readable */
+.seat.winner::before{content:attr(data-win-pill);animation:none;opacity:1;background:linear-gradient(180deg,#fff176,#ffd600);color:#1a1200;border:2px solid #1a1200;box-shadow:0 0 0 2px #fff6c2,0 0 14px #ffd600,0 2px 4px #000a;font-size:11px;letter-spacing:.4px;padding:2px 8px;white-space:nowrap;text-shadow:none}
+.felt-wrap.big .seat.winner::before{font-size:17px;padding:3px 12px;bottom:-20px}
+/* Losing seats step back a touch so the winner stands out */
+.seat.showdown-loser:not(.folded) .seat-plate{opacity:.72}
+/* Winning cards: bright gold glow + slight upward lift */
+.pcard.hl{transform:translateY(-4px);position:relative;z-index:3;animation:winnerCardStrong .7s ease-in-out infinite alternate}
+@keyframes winnerCardStrong{from{filter:drop-shadow(0 0 3px #ffd600) drop-shadow(0 0 6px #ffea00)}to{filter:drop-shadow(0 0 9px #ffea00) drop-shadow(0 0 18px #ffd600) drop-shadow(0 0 26px #ffb300cc)}}
+.fan-face .pcard.hl{transform:translateY(-4px)}
+/* Non-winning cards at showdown: gently dimmed so the winning 5 jump off the felt */
+.pcard.dim{opacity:.42;filter:drop-shadow(0 3px 4px #0008) grayscale(.35) brightness(.85);transition:opacity .4s, filter .4s}
+/* Winning-hand callout banner: bold gold on near-black, kept clear of the board and seat cards */
+.result-banner.winner-callout{background:#120d00f2;color:#ffe566;border:3px solid #ffd600;font-weight:900;font-size:clamp(12px,1.9vw,19px);padding:6px 14px;box-shadow:0 0 0 2px #000,0 0 24px 6px #ffd60099;text-shadow:0 1px 0 #000;z-index:5;white-space:normal;max-width:86%;width:max-content}
+.felt-wrap.big .result-banner.winner-callout{font-size:26px;padding:8px 22px}
+.result-banner.winner-callout.below-board{top:74%}
+@media (max-width:600px){.result-banner.winner-callout.below-board{top:77%}.result-banner.winner-callout{font-size:12px;padding:5px 10px;max-width:62%}}
+.hand-result{background:#120d00f2;color:#ffe566;border:3px solid #ffd600;font-weight:900;font-size:15px}
+.hand-result.you-won{background:#2a2000f2;color:#fff176}
+
+/* OLL-326b: pill lives under the seat's own name plate (clear of hole cards); banner sits in the open felt above the board */
+.seat.winner::before{content:none;display:none}
+.winner-pill{margin-top:3px;background:linear-gradient(180deg,#fff176,#ffd600);color:#1a1200;font-weight:900;font-size:11px;letter-spacing:.4px;padding:2px 8px;border-radius:999px;border:2px solid #1a1200;box-shadow:0 0 0 2px #fff6c2,0 0 14px #ffd600,0 2px 4px #000a;white-space:nowrap;z-index:6;animation:pop2 .3s}
+.felt-wrap.big .winner-pill{font-size:16px;padding:3px 12px}
+.result-banner.winner-callout.below-board{top:35%}
+@media (max-width:600px){.result-banner.winner-callout.below-board{top:37%}.result-banner.winner-callout{max-width:56%}}
+
+/* OLL-326c */
+.winner-pill{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 3px);margin:0}
+.seat.side-b .winner-pill{top:50%;left:calc(100% + 6px);transform:translateY(-50%)}
+.seat.side-t .winner-pill{top:auto;bottom:calc(100% + 3px)}
+.result-banner.winner-callout.below-board{top:30%}
+.felt-wrap.big .result-banner.winner-callout.below-board{top:27%}
+@media (max-width:600px){.result-banner.winner-callout.below-board{top:31%}}
+
+/* OLL-326d */
+.felt-wrap.big .result-banner.winner-callout.below-board{top:19%}
+@media (max-width:600px){.result-banner.winner-callout.below-board{top:27%}.result-banner.winner-callout{max-width:80%}}
+
+/* Once-per-phone first-time prompt on the Invite Friend button */
+.invite-hint{position:fixed;z-index:10050;box-sizing:border-box;max-width:min(250px,calc(100vw - 16px));background:#fff6d6;color:#1b1206;border:2px solid #1b1206;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px;line-height:1.25;text-align:center;box-shadow:0 4px 14px #000a;pointer-events:auto;cursor:pointer;opacity:0;transition:opacity .35s ease;font-family:inherit}
+.invite-hint.show{opacity:1}
+.invite-hint::before{content:"";position:absolute;left:var(--arrow-x,50%);width:12px;height:12px;background:#fff6d6;border-left:2px solid #1b1206;border-top:2px solid #1b1206;transform:translateX(-50%) rotate(45deg)}
+.invite-hint[data-place="below"]::before{top:-8px}
+.invite-hint[data-place="above"]::before{bottom:-8px;transform:translateX(-50%) rotate(225deg)}
+@media (prefers-reduced-motion:reduce){.invite-hint{transition:none}}
+
+
+/* OLL-330 thumb reach + next-step pulse (JS47): only on the button the game is waiting on */
+@keyframes aoaNextPulse {
+  0%, 100% { box-shadow: 0 6px 0 rgba(0,0,0,.35), 0 0 0 0 rgba(255, 214, 90, 0); filter: brightness(1); }
+  50% { box-shadow: 0 6px 0 rgba(0,0,0,.35), 0 0 0 6px rgba(255, 214, 90, .42), 0 0 28px 8px rgba(120, 255, 170, .38); filter: brightness(1.08); }
+}
+@keyframes aoaNextPulseSoft {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 90, 0); }
+  50% { box-shadow: 0 0 0 3px rgba(255, 214, 90, .38), 0 0 18px 4px rgba(255, 214, 90, .28); }
+}
+.aoa-next-pulse { animation: aoaNextPulse 1.8s ease-in-out infinite; }
+.aoa-next-pulse-soft { border-radius: 16px; animation: aoaNextPulseSoft 2s ease-in-out infinite; }
+.big-btn:disabled.aoa-next-pulse { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .aoa-next-pulse, .aoa-next-pulse-soft { animation: none; outline: 3px solid #ffd65a; outline-offset: 2px; }
+}

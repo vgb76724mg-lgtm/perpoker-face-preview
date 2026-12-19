@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { aoa } from "../audio/aoa";
 import { usePoker, savedName, saveName, type Hello } from "../lib/socket";
 import { PokerTableView } from "../components/Table";
 import { ActionBar } from "../components/ActionBar";
@@ -20,8 +21,10 @@ import { FuseBoardPanel, useApplySavedFuse, useFuseBoard } from "../components/F
 import { PubBackdrop } from "../components/PubBackdrop";
 import { fuseBoard } from "../lib/fuseBoard";
 import { getCoachTip } from "../lib/coach";
+import { InviteFriendButton } from "../components/InviteFriend";
 
 export default function PlayApp() {
+  useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
   useEffect(() => hearth.attach(), []); // v1.7 Cosy Pub Hearth ambience on /play (single instance, stops on leave)
   const params = new URLSearchParams(location.search);
   const urlRoom = (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -41,7 +44,7 @@ function Lobby({ onGo }: { onGo: (h: Hello) => void }) {
       <div className="tag">No-Limit Texas Hold'em vs the <b>High Rollers</b></div>
       <FreeBadge />
       <div className="lineup">{Object.keys(BOT_STYLE).map((k, i) => <Avatar key={k} botKey={k} name={k} seat={i} size={52} />)}</div>
-      <button className="big-btn solo" data-testid="btn-solo" onClick={() => onGo({ mode: "solo", name: nm(), bots: 5 })}>▶ Play Solo vs High Rollers</button>
+      <button className="big-btn solo aoa-next-pulse" data-testid="btn-solo" onClick={() => onGo({ mode: "solo", name: nm(), bots: 5 })}>▶ Play Solo vs High Rollers</button>
       <input className="name-in" placeholder="Your nickname (optional)" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
       <div className="lobby-row">
         <div className="lobby-card">
@@ -106,6 +109,7 @@ function Game({ hello }: { hello: Hello }) {
       <footer className="play-foot">
         {state.youSeat >= 0 && (
           <div className="play-helpers">
+            <InviteFriendButton game="Perpoker Face" getUrl={() => inviteUrl} />
             <button className={"blind-btn" + (blindPref ? " on" : "")} data-testid="btn-play-blind" aria-pressed={blindPref} title="Deal new hands blind (applies from the next hand)" onClick={() => toggleBlind(!blindPref)}>{blindPref ? "🙈 Deal Blind: ON" : "🙈 Deal Blind: OFF"}</button>
             {canLook && <button className="peek-btn" data-testid="btn-peek" onClick={peekNow}>👀 Look at Cards</button>}
             {blindHint && <span className="blind-next-hint" data-testid="blind-next-hint">{blindHint}</span>}
@@ -116,8 +120,8 @@ function Game({ hello }: { hello: Hello }) {
           <div className="status-row">
             <span className="hint" data-testid="hand-hint">{isBlind ? "🙈 Playing Blind" : state.hint ? "🃏 " + state.hint : ""}</span>
             <span className="status">{statusText(state)}</span>
-            {me?.busted && <button className="big-btn small" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>Free Rebuy ({state.startingStack.toLocaleString()})</button>}
-            {room.isHost && (state.phase === "waiting" || (state.phase === "showdown" && !room.autoDeal)) && <button className="big-btn small" data-testid="btn-deal" onClick={() => send({ t: "start" })}>Deal Hand</button>}
+            {me?.busted && <button className="big-btn small" data-testid="btn-rebuy" onClick={() => { aoa.playTokenDrop(); send({ t: "rebuy" }); }}>Free Rebuy ({state.startingStack.toLocaleString()})</button>}
+            {room.isHost && (state.phase === "waiting" || (state.phase === "showdown" && !room.autoDeal)) && <button className="big-btn small aoa-next-pulse" data-testid="btn-deal" onClick={() => send({ t: "start" })}>Deal Hand</button>}
             {room.isHost && room.freeSeats > 0 && state.phase !== "preflop" && room.mode !== "solo" && <button className="big-btn small ghost" onClick={() => send({ t: "fillBots", count: 5 })}>+ Fill Bots</button>}
             {state.phase === "showdown" && <button className="big-btn small ghost" data-testid="btn-recap" onClick={async () => { setToast(await shareRecap(state)); setTimeout(() => setToast(null), 2500); }}>Share Hand Recap</button>}
           </div>
@@ -131,6 +135,7 @@ function Game({ hello }: { hello: Hello }) {
           <div className="invite" onClick={(e) => e.stopPropagation()}>
             <h3>Invite mates — just scan!</h3>
             <QR url={inviteUrl} size={260} testId="invite-qr" />
+            <InviteFriendButton game="Perpoker Face" getUrl={() => inviteUrl} testId="btn-invite-friend-drawer" />
             <div className="room-code-big">{room.code}</div>
             <p className="muted">Point your phone camera at the code. No logins, no typing.</p>
             <button className="big-btn small" onClick={() => setShowInvite(false)}>Done</button>

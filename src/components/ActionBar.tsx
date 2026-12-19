@@ -23,7 +23,7 @@ export function ActionBar({ legal, send, big = false }: { legal: Legal; send: (m
           </div>
         </div>
       )}
-      <div className="action-row">
+      <div className="action-row aoa-next-pulse-soft">
         <button className="act fold" data-testid="btn-fold" onClick={() => act("fold")}>FOLD</button>
         {legal.canCheck
           ? <button className="act check" data-testid="btn-check" onClick={() => act("check")}>CHECK</button>

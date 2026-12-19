@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { aoa } from "../audio/aoa";
 import { usePoker, savedName, saveName, type Hello } from "../lib/socket";
 import { PlayingCard } from "../components/Card";
 import { ActionBar } from "../components/ActionBar";
@@ -12,10 +13,12 @@ import { ProfileEditor, ProfileBadge, loadProfile, saveProfile, profileToAvatar,
 import { BidTicker } from "../components/BidTicker";
 import { CheatSheetButton } from "../components/CheatSheet";
 import { useFuseBoard } from "../components/FuseBoard";
+import { showdownFx, winnerCallouts } from "../lib/showdownFx";
 import { fuseBoard } from "../lib/fuseBoard";
 import { getCoachTip } from "../lib/coach";
 
 export default function HandApp() {
+  useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
   const params = new URLSearchParams(location.search);
   const urlRoom = (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   const [hello, setHello] = useState<Hello | null>(urlRoom.length === 4 ? { mode: "hand", room: urlRoom, name: savedName() || "Mate " + (10 + Math.floor(Math.random() * 90)) } : null);
@@ -29,7 +32,7 @@ export default function HandApp() {
       <input className="name-in" placeholder="Nickname" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
       <button className="join-profile" data-testid="join-profile" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={name} size={64} /><span>📸 Set your profile pic</span></button>
       {editProf && <ProfileEditor value={prof} name={name} onChange={(p) => { setProf(p); saveProfile(p); }} onClose={() => setEditProf(false)} />}
-      <button className="big-btn" disabled={code.length !== 4} onClick={() => { const n = name.trim() || "Mate"; saveName(n); sfx.unlock(); setHello({ mode: "hand", room: code, name: n }); }}>Sit Down</button>
+      <button className={"big-btn" + (code.length === 4 ? " aoa-next-pulse" : "")} disabled={code.length !== 4} onClick={() => { const n = name.trim() || "Mate"; saveName(n); sfx.unlock(); setHello({ mode: "hand", room: code, name: n }); }}>Sit Down</button>
     </div>
   );
   return <Hand hello={hello} />;
@@ -74,6 +77,7 @@ function Hand({ hello }: { hello: Hello }) {
   const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
   const myTurn = !!state.legal;
   const isBlind = !!(me?.isBlind && me.inHand && !me.folded && state.phase !== "showdown");
+  const handFx = showdownFx(state); // showdown spotlight: exact winning 5 cards
   const coachTip = fuse.coachOn ? getCoachTip(state) : null;
 
   const release = () => {
@@ -103,13 +107,12 @@ function Hand({ hello }: { hello: Hello }) {
       <FreeBadge compact />
       {room.bidTickerOn !== false && <BidTicker s={state} />}
       <div className="hand-board" data-testid="hand-board">
-        {[0, 1, 2, 3, 4].map((i) => state.board[i] ? <PlayingCard key={i} card={state.board[i]} w={52} /> : <div key={i} className="card-slot" style={{ width: 52, height: 73 }} />)}
+        {[0, 1, 2, 3, 4].map((i) => state.board[i] ? <PlayingCard key={i} card={state.board[i]} w={52} highlight={handFx.best.has(state.board[i])} dim={handFx.hasBest && !handFx.best.has(state.board[i])} /> : <div key={i} className="card-slot" style={{ width: 52, height: 73 }} />)}
       </div>
       <div className="hand-pot">POT <b>{state.pot.toLocaleString()}</b></div>
       {state.phase === "showdown" && state.summary && (
         <div className={"hand-result" + (state.summary.winners.some((w) => w.seat === state.youSeat) ? " you-won" : "")} data-testid="hand-result">
-          {state.summary.winners.some((w) => w.seat === state.youSeat) ? "🏆 YOU WIN! " : "🏆 "}
-          {state.summary.winners.map((w) => w.name + " wins " + w.amount.toLocaleString() + (w.handName ? " — " + w.handName : "")).join(" · ")}
+          {winnerCallouts(state, state.youSeat).join(" · ")}
         </div>
       )}
 
@@ -118,11 +121,11 @@ function Hand({ hello }: { hello: Hello }) {
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
           onContextMenu={(e) => e.preventDefault()}>
           {me && me.hole.length === 2 ? (
-            <div className={"fan" + (state.phase === "showdown" && state.summary?.winners.some((w) => w.seat === state.youSeat) ? " win-glow" : "")} style={{ ["--peel" as any]: peel }}>
+            <div className={"fan" + (handFx.active && handFx.winners.has(state.youSeat) && !handFx.hasBest ? " win-glow" : "")} style={{ ["--peel" as any]: peel }}>
               {me.hole.map((c, i) => (
                 <div key={i} className={"fan-card fc" + i}>
                   <div className="fan-shadow" />
-                  <div className="fan-face"><PlayingCard card={c} w={112} bigIndex /></div>
+                  <div className="fan-face"><PlayingCard card={c} w={112} bigIndex highlight={handFx.best.has(c)} dim={handFx.hasBest && !handFx.best.has(c)} /></div>
                   <div className="fan-back"><PlayingCard faceDown w={112} /></div>
                 </div>
               ))}
@@ -150,7 +153,7 @@ function Hand({ hello }: { hello: Hello }) {
         {myTurn ? <ActionBar legal={state.legal!} send={send} big /> : (
           <div className="hand-wait">
             <div className="status" data-testid="hand-status">{statusText(state)}</div>
-            {me?.busted && <button className="big-btn" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>Free Rebuy ({state.startingStack.toLocaleString()} Acid Chips)</button>}
+            {me?.busted && <button className="big-btn" data-testid="btn-rebuy" onClick={() => { aoa.playTokenDrop(); send({ t: "rebuy" }); }}>Free Rebuy ({state.startingStack.toLocaleString()} Acid Chips)</button>}
             <EmoteBar send={send} />
           </div>
         )}

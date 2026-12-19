@@ -543,5 +543,36 @@ function tdaExample1() {
   check("v1.8c view: no stale PLAYING BLIND flag after peek", v.seats[hero].isBlind === false);
 }
 
+// ===== OLL-326: exact 5 winning cards + winner callout text =====
+{
+  const srt = (a: string[]) => [...a].sort().join(" ");
+  let r = evaluate(["Kh", "Td", "Ks", "Tc", "2h", "7d", "3c"]);
+  check("OLL-326 best-5 Two Pair Kings & Tens picks exactly K K T T + 7 kicker", srt(r.best) === srt(["Kh", "Ks", "Td", "Tc", "7d"]), r.best.join(" "));
+  r = evaluate(["Ah", "9h", "Kh", "4h", "2h", "As", "Kd"]);
+  check("OLL-326 best-5 Flush picks exactly the 5 hearts", srt(r.best) === srt(["Ah", "9h", "Kh", "4h", "2h"]), r.best.join(" "));
+  r = evaluate(["As", "Kd", "Qc", "Jh", "Ts", "2d", "3c"]);
+  check("OLL-326 best-5 Broadway straight picks A K Q J T", srt(r.best) === srt(["As", "Kd", "Qc", "Jh", "Ts"]), r.best.join(" "));
+  r = evaluate(["7s", "7d", "7c", "Kh", "Kd", "2s", "3c"]);
+  check("OLL-326 best-5 Full House picks 7 7 7 K K", srt(r.best) === srt(["7s", "7d", "7c", "Kh", "Kd"]), r.best.join(" "));
+  r = evaluate(["2s", "3d", "9c", "Jh", "Qs", "Kd", "Ac"]);
+  check("OLL-326 best-5 high card drops the two lowest", srt(r.best) === srt(["9c", "Jh", "Qs", "Kd", "Ac"]), r.best.join(" "));
+  const { showdownFx, winnerCallouts, prettyHandName } = await import("../../src/lib/showdownFx.js");
+  check("OLL-326 pretty hand name", prettyHandName("Two Pair, Kings and Tens") === "Two Pair (Kings & Tens)" && prettyHandName("Flush, Ace High") === "Flush (Ace High)");
+  const t = makeTable([1000, 1000, 1000], ["Old Bo", "Karen", "Tinfoil"]);
+  t.startHand();
+  rig(t, { 0: "Kh Td", 1: "Ks Tc", 2: "2h 7d" }, "Kc Th 3s 9d 4c");
+  let g = 0;
+  while (t.phase !== "showdown" && g++ < 80) { if (t.streetHeld) { t.releaseStreet(); continue; } if (t.toAct < 0) break; const L = t.legal(t.toAct); t.act(t.toAct, L.canCheck ? "check" : "call"); }
+  for (const viewer of ["p0", null]) {
+    const v = t.view(viewer) as any;
+    const fx = showdownFx(v);
+    check("OLL-326 showdown reaches end of hand (" + (viewer ? "player view" : "TV/public view") + ")", v.phase === "showdown" && fx.active);
+    check("OLL-326 split pot: seats 0 & 1 both winners (" + (viewer ? "player" : "TV") + ")", fx.split && fx.winners.has(0) && fx.winners.has(1) && !fx.winners.has(2), JSON.stringify([...fx.winners]));
+    check("OLL-326 winning cards = both split winners' best-5 union: Kh Ks Kc + Td Tc Th + 9d kicker (" + (viewer ? "player" : "TV") + ")", srt([...fx.best]) === srt(["Kh", "Ks", "Kc", "Td", "Tc", "Th", "9d"]), [...fx.best].join(" "));
+    const lines = winnerCallouts(v, viewer ? 0 : -1);
+    check("OLL-326 split callout names both & hand (" + (viewer ? "player" : "TV") + ")", lines.length === 1 && /split the pot/.test(lines[0]) && /Two Pair \(Kings & Tens\)/.test(lines[0]) && (!viewer || /You & Karen|Karen & You/.test(lines[0])), lines.join(" | "));
+  }
+}
+
 console.log("\n==== " + pass + " passed, " + fail + " failed ====");
 if (fail) { console.log(fails.join("\n")); process.exit(1); }
