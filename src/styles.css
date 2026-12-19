@@ -602,3 +602,14 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 }
 /* OLL-344: friend seated mid-hand at a multi-human table — angry/impatient face until the next deal. */
 .angry-next{margin-top:3px;font-size:10px;font-weight:900;padding:1px 6px;border-radius:999px;background:#b71c1c;color:#fff;white-space:nowrap;animation:pop2 .25s}
+
+/* OLL-350: compact Go Blind / Peek pill beside the 😊 emote circle + far-corner BLIND indicator */
+.go-blind-pill{position:absolute;right:50px;top:50%;transform:translateY(-50%);height:34px;padding:0 10px;border-radius:999px;border:2px solid #ffd600;background:#1b1b1be6;color:#fff;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px #000a;line-height:1;z-index:41}
+.go-blind-pill.on{background:#ffd600;color:#111}
+.blind-corner-pill{position:fixed;right:8px;top:76px;z-index:36;height:22px;padding:0 8px;border-radius:999px;background:#4a148c;border:1.5px solid #e1bee7;color:#fff;font-size:11px;font-weight:900;display:inline-flex;align-items:center;letter-spacing:.3px;pointer-events:none;box-shadow:0 2px 6px #000a}
+@media (max-width:520px) and (orientation:portrait){.play .hero-fan.local-blind{pointer-events:auto;cursor:pointer}}
+/* OLL-350: top seat on phones — its bet chip pill drops below the red PF cards; POT nudges down to stay clear */
+@media (max-width:600px){
+  .bet.bet-top{margin-top:26px}
+  .play .pot{top:32%}
+}

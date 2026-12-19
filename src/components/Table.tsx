@@ -37,7 +37,7 @@ export function ChipStack({ amount, big = false }: { amount: number; big?: boole
   );
 }
 
-export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], showHeroCards = true, emojis = {}, onPeek }: { s: TableState; heroSeat?: number; big?: boolean; banter?: Banter[]; showHeroCards?: boolean; emojis?: Record<number, EmojiPop[]>; onPeek?: () => void }) {
+export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], showHeroCards = true, emojis = {}, onPeek, heroBlind = false, onHeroUnblind }: { s: TableState; heroSeat?: number; big?: boolean; banter?: Banter[]; showHeroCards?: boolean; emojis?: Record<number, EmojiPop[]>; onPeek?: () => void; heroBlind?: boolean; onHeroUnblind?: () => void }) {
   const fuse = useFuseBoard();
   const rot = heroSeat >= 0 ? heroSeat : 0;
   const tall = !big && typeof window !== "undefined" && window.innerWidth < 600;
@@ -115,6 +115,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         const kk = 1 / Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2 || 1);
         const bx = cx + dx * kk, by = cy + dy * kk;
         // v1.8c: PLAYING BLIND cards are pushed slightly toward the centre of the felt until looked at / showdown.
+        const heroLocalBlind = isHero && heroBlind && p.holeCount > 0 && s.phase !== "showdown";
         const pushedBlind = !!p.isBlind && p.inHand && !p.folded && p.holeCount > 0 && s.phase !== "showdown" && s.phase !== "waiting";
         const vx = 50 - x, vy = (tall ? 50 : 46) - y; const vlen = Math.hypot(vx, vy) || 1;
         const pushPx = big ? 26 : tall ? 14 : 18;
@@ -123,13 +124,13 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
           <div key={i}>
             <div className={"seat" + (k === 4 || k === 5 ? " seat-right" : "") + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (fx.active && !winners.has(i) && p.inHand ? " showdown-loser" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "") + (kitSeats.has(i) ? " on-blind" : "") + (k === 1 || k === 2 ? " side-l" : k === 4 || k === 5 ? " side-r" : k === 3 ? " side-t" : " side-b")} style={{ left: x + "%", top: seatY(k, y) + "%" }} data-testid={"seat-" + i}>
               <div className={"seat-cards" + (pushedBlind ? " blind-pushed" : "") + (isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 ? " blind-clickable" : "")}
-                onClick={isHero && p.isBlind && s.phase !== "showdown" && onPeek ? onPeek : undefined}
+                onClick={heroLocalBlind && onHeroUnblind ? onHeroUnblind : isHero && p.isBlind && s.phase !== "showdown" && onPeek ? onPeek : undefined}
                 title={isHero && p.isBlind && s.phase !== "showdown" ? "Tap to look at your cards" : undefined}
                 data-testid={isHero ? "hero-cards" : undefined}
                 data-blind={isHero && p.isBlind && s.phase !== "showdown" ? "1" : "0"}
                 data-pushed={pushedBlind ? "1" : "0"}
                 style={pushedBlind ? { transform: `translate(${pushX}px, ${pushY}px)` } : undefined}>
-                {p.hole.length === 2 && (showHeroCards || !isHero) && !(isHero && p.isBlind && s.phase !== "showdown")
+                {p.hole.length === 2 && (showHeroCards || !isHero) && !(isHero && p.isBlind && s.phase !== "showdown") && !heroLocalBlind
                   ? p.hole.map((c) => <PlayingCard key={c} card={c} w={big ? 64 : isHero ? 48 : tall ? 34 : 38} className="deal-in" highlight={bestCards.has(c)} dim={dimLosers && !bestCards.has(c)} />)
                   : p.holeCount > 0 ? [0, 1].map((j) => <PlayingCard key={j} faceDown w={big ? 50 : isHero ? 46 : tall ? 28 : 32} />) : null}
                 {isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 && <span className="peek-tap-tag">👀 Look</span>}
@@ -157,7 +158,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
               {(emojis[i] || []).length > 0 && <div className="emoji-pops" data-testid={"emoji-pops-" + i}>{(emojis[i] || []).map((e) => <span key={e.id} className="emoji-pop" data-testid="emoji-pop">{e.emoji}</span>)}</div>}
               {bub && <div className="bubble" data-testid="bubble">{bub.text}</div>}
             </div>
-            {p.bet > 0 && <div className={"bet" + (s.streetHeld ? " raked" : "")} data-bet-seat={i} style={s.streetHeld ? { left: "var(--rx, 50%)", top: "var(--ry, 34%)" } : { left: bx + "%", top: by + "%" }}><ChipStack amount={p.bet} big={big} /></div>}
+            {p.bet > 0 && <div className={"bet" + (s.streetHeld ? " raked" : "") + (k === 3 && tall && !s.streetHeld ? " bet-top" : "")} data-bet-seat={i} style={s.streetHeld ? { left: "var(--rx, 50%)", top: "var(--ry, 34%)" } : { left: bx + "%", top: by + "%" }}><ChipStack amount={p.bet} big={big} /></div>}
           </div>
         );
       })}

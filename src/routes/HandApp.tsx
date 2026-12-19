@@ -52,7 +52,11 @@ function Hand({ hello }: { hello: Hello }) {
   const [hint, setHint] = useState(false);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const fuse = useFuseBoard();
-  const revealed = locked || holding;
+  // OLL-350: local "Go Blind" — keeps MY cards face-down on this phone until 👀 Peek; resets at showdown / new hand.
+  const [goBlind, setGoBlind] = useState(false);
+  const gbPhase = state?.phase; const gbHand = state?.handNo;
+  useEffect(() => { if (gbPhase === "showdown" || gbPhase === "waiting") setGoBlind(false); }, [gbPhase, gbHand]);
+  const revealed = (locked || holding) && !goBlind;
 
   // v1.5 Play Blind on /hand: tell server when player actually peeks (hold or Lock Open) so TV clears their 🙈 BLIND badge
   const blindServer = !!(state && state.youSeat >= 0 && state.seats[state.youSeat]?.isBlind);
@@ -78,7 +82,8 @@ function Hand({ hello }: { hello: Hello }) {
   const myTurn = !!state.legal;
   const isBlind = !!(me?.isBlind && me.inHand && !me.folded && state.phase !== "showdown");
   const handFx = showdownFx(state); // showdown spotlight: exact winning 5 cards
-  const coachTip = fuse.coachOn ? getCoachTip(state) : null;
+  const coachTip = fuse.coachOn && !goBlind ? getCoachTip(state) : null;
+  const localBlind = goBlind && hasCards && state.phase !== "showdown";
 
   const release = () => {
     if (!start.current) return;
@@ -103,7 +108,7 @@ function Hand({ hello }: { hello: Hello }) {
   const peel = locked ? 1 : holding ? lift : 0;
   return (
     <div className={"hand theme-" + fuse.theme + (myTurn ? " my-turn" : "")} data-testid="hand-screen" data-theme={fuse.theme}>
-      <div className="hand-head"><Logo size={16} /><span className="code-chip">Room {room.code}</span>{isBlind && <span className="hand-blind-pill" data-testid="hand-blind-badge">🙈 BLIND</span>}<button className={"ibtn" + (fuse.coachOn ? " on" : " off")} onClick={() => fuseBoard.set({ coachOn: !fuse.coachOn })} title="Toggle Poker Coach Hints" data-testid="btn-coach-toggle">💡</button><CheatSheetButton />{state.youSeat >= 0 && <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}<AudioControls /></div>
+      <div className="hand-head"><Logo size={16} /><span className="code-chip">Room {room.code}</span>{(isBlind || localBlind) && <span className="hand-blind-pill" data-testid="hand-blind-badge">🙈 BLIND</span>}<button className={"ibtn" + (fuse.coachOn ? " on" : " off")} onClick={() => fuseBoard.set({ coachOn: !fuse.coachOn })} title="Toggle Poker Coach Hints" data-testid="btn-coach-toggle">💡</button><CheatSheetButton />{state.youSeat >= 0 && <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}<AudioControls /></div>
       <FreeBadge compact />
       {room.bidTickerOn !== false && <BidTicker s={state} />}
       <div className="hand-board" data-testid="hand-board">
@@ -118,7 +123,7 @@ function Hand({ hello }: { hello: Hello }) {
 
       <div className="hand-stage">
         <div className={"peek-zone" + (revealed ? " revealed" : "")} data-testid="hole-cards" data-revealed={revealed ? "1" : "0"} data-locked={locked ? "1" : "0"}
-          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+          onPointerDown={goBlind ? () => setGoBlind(false) : onDown} onPointerMove={onMove} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
           onContextMenu={(e) => e.preventDefault()}>
           {me && me.hole.length === 2 ? (
             <div className={"fan" + (handFx.active && handFx.winners.has(state.youSeat) && !handFx.hasBest ? " win-glow" : "")} style={{ ["--peel" as any]: peel }}>
@@ -158,7 +163,7 @@ function Hand({ hello }: { hello: Hello }) {
           </div>
         )}
       </div>
-      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} />
+      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind, onToggle: () => setGoBlind((b) => !b) } : null} />
       {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={applyProfile} onClose={() => setEditProf(false)} />}
       {error && <div className="toast">{error}</div>}
     </div>
