@@ -97,7 +97,7 @@ export function FuseBoardPanel({
 
       <div className="fuse-dials">
         <label className="row dial fuse-dial">
-          <span>Bot turn pace: <b data-testid="val-bot-pace">{(botMs / 1000).toFixed(1)}s</b></span>
+          <span>House Player turn pace: <b data-testid="val-bot-pace">{(botMs / 1000).toFixed(1)}s</b></span>
           <input type="range" min={500} max={4000} step={100} value={botMs} disabled={!canChange} data-testid="dial-bot-pace" onChange={(e) => setBot(Number(e.target.value))} />
         </label>
         <label className="row dial fuse-dial">

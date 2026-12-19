@@ -50,7 +50,7 @@ function Lobby({ onGo }: { onGo: (h: Hello) => void }) {
       <div className="lobby-row">
         <div className="lobby-card">
           <b>👥 Create Room / Invite Mates</b>
-          <label>Bots to fill seats: <b>{bots}</b><input type="range" min={0} max={5} value={bots} onChange={(e) => setBots(Number(e.target.value))} /></label>
+          <label>House Players to fill seats: <b>{bots}</b><input type="range" min={0} max={5} value={bots} onChange={(e) => setBots(Number(e.target.value))} /></label>
           <button className="big-btn" data-testid="btn-create" onClick={() => onGo({ mode: "create", name: nm(), bots })}>Create Room</button>
         </div>
         <div className="lobby-card">
@@ -131,7 +131,7 @@ function Game({ hello }: { hello: Hello }) {
             <span className="status">{statusText(state)}</span>
             {me?.busted && <button className="big-btn small" data-testid="btn-rebuy" onClick={() => { aoa.playTokenDrop(); send({ t: "rebuy" }); }}>Free Rebuy ({state.startingStack.toLocaleString()})</button>}
             {room.isHost && (state.phase === "waiting" || (state.phase === "showdown" && !room.autoDeal)) && <button className="big-btn small aoa-next-pulse" data-testid="btn-deal" onClick={() => send({ t: "start" })}>Deal Hand</button>}
-            {room.isHost && room.freeSeats > 0 && state.phase !== "preflop" && room.mode !== "solo" && <button className="big-btn small ghost" onClick={() => send({ t: "fillBots", count: 5 })}>+ Fill Bots</button>}
+            {room.isHost && room.freeSeats > 0 && state.phase !== "preflop" && room.mode !== "solo" && <button className="big-btn small ghost" onClick={() => send({ t: "fillBots", count: 5 })}>+ Fill Empty Seats</button>}
             {state.phase === "showdown" && <button className="big-btn small ghost" data-testid="btn-recap" onClick={async () => { setToast(await shareRecap(state)); setTimeout(() => setToast(null), 2500); }}>Share Hand Recap</button>}
           </div>
         )}
@@ -174,7 +174,7 @@ export function HostTools({ s, room, send }: { s: TableState; room: RoomMeta; se
       <div className="row">Big blind: {blinds.map((b) => <button key={b} className={"preset" + (s.bigBlind === b ? " on" : "")} onClick={() => send({ t: "settings", bigBlind: b })}>{b / 2}/{b}</button>)}</div>
       <label className="row"><input type="checkbox" data-testid="emoji-on" checked={room.emojiOn !== false} onChange={(e) => send({ t: "settings", emojiOn: e.target.checked })} /> 😂 Phone emoji pop-ups</label>
       <div className="row" data-testid="emoji-max">Max emojis per seat: {[1, 2].map((v) => <button key={v} className={"preset" + ((room.emojiMax ?? 2) === v ? " on" : "")} data-testid={"emoji-max-" + v} onClick={() => send({ t: "settings", emojiMax: v })}>{v}</button>)}</div>
-      <div className="row"><button className="preset" onClick={() => send({ t: "fillBots", count: 5 })}>Fill seats with bots</button><button className="preset" onClick={() => send({ t: "removeBots" })}>Remove bots</button><button className="preset" onClick={() => send({ t: "newGame" })}>New game</button></div>
+      <div className="row"><button className="preset" onClick={() => send({ t: "fillBots", count: 5 })}>Fill Empty Seats</button><button className="preset" onClick={() => send({ t: "removeBots" })}>Remove House Players</button><button className="preset" onClick={() => send({ t: "newGame" })}>New game</button></div>
     </div>
   );
 }

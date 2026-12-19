@@ -3,6 +3,7 @@ import type { TableState, RoomMeta, ChatMsg, Banter, EmojiPop } from "./types";
 import { sfx } from "../audio/sfx";
 import { aoa } from "../audio/aoa";
 import { voiceSlots } from "../audio/voiceSlots";
+import { voiceSprinkle } from "../audio/voiceSprinkle";
 
 export function playerId(): string {
   try {
@@ -92,6 +93,8 @@ export function usePoker(hello: Hello | null) {
           const line = voiceSlots.trigger(m.kind, m.botKey || "human", m.name);
           if (line) addBubble({ botKey: m.botKey || "human", name: m.name, avatar: "", text: line, kind: m.kind });
           if (m.kind === "allin") sfx.allIn(); else if (m.kind === "monster") sfx.fanfare(); else if (m.kind === "bustOut") sfx.bust();
+          // OLL-340 light voice sprinkle (Old Bo / Karen) on big moments; >= 14 s apart, shuffle-bag, mute-aware.
+          voiceSprinkle.sprinkle({ isMuted: () => !sfx.s.sfxOn || sfx.s.volume <= 0.001, getVolume: () => sfx.s.volume, prefer: m.kind === "bustOut" || m.kind === "badBeat" ? (m.botKey === "oldbo" ? "oldbo" : "karen") : m.botKey, chance: 0.6 });
         }
         else if (m.t === "error") { if (m.fatal) setFatal(m.error); else { setError(m.error); setTimeout(() => setError(null), 3000); } }
       };
