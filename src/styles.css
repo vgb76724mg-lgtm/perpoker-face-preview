@@ -568,23 +568,21 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 .friend-nudge.invite-friend-btn:hover,.friend-nudge.invite-friend-btn:active,.friend-nudge.invite-friend-btn:focus-visible{animation:none;opacity:1;background:rgba(20,40,28,.88);border-color:#ffd54f}
 @media (prefers-reduced-motion:reduce){.friend-nudge.invite-friend-btn{animation:none;opacity:.7}}
 
-/* Phone portrait: your 2 hole cards fan up out of the bottom-left corner; controls sit to their right. */
+/* Phone portrait (OLL-338): FOLD | CALL | RAISE | ALL-IN stay in ONE full-width row;
+   your 2 hole cards peek up big and angled from the bottom-left corner, above the button row, left of the You pill. */
 .hero-fan{display:none}
 @media (max-width:520px) and (orientation:portrait){
   .play .seat.hero .seat-cards{display:none}
-  .play .play-foot{position:relative;padding-left:140px;min-height:176px;justify-content:flex-end}
-  .play .hero-fan{display:block;position:absolute;left:0;bottom:0;width:136px;height:150px;z-index:3;overflow:visible;pointer-events:none}
+  .play .play-foot{position:relative;padding-left:8px}
+  .play .hero-fan{display:block;position:absolute;left:0;bottom:calc(100% - 18px);width:160px;height:150px;z-index:6;overflow:visible;pointer-events:none}
   .play .hero-fan.folded{opacity:.45}
-  .play .hero-fan .fan-c{position:absolute;bottom:-26px;border-radius:7px;box-shadow:0 3px 10px #000a;background:#fff}
-  .play .hero-fan .fan-c0{left:16px;bottom:-10px;transform:rotate(-9deg);transform-origin:50% 100%;z-index:2}
-  .play .hero-fan .fan-c1{left:56px;bottom:-16px;transform:rotate(10deg);transform-origin:50% 100%;z-index:1}
-  .play .hero-fan .hero-fan-peek{position:absolute;left:8px;bottom:96px;z-index:4;font-size:12px;font-weight:800;background:#000c;border-radius:999px;padding:2px 7px;pointer-events:auto}
-  .play .play-foot .action-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .play .play-foot .act{padding:9px 4px;font-size:15px}
-  .play .play-foot .emotes{justify-content:flex-start;gap:4px;overflow-x:auto;max-width:100%}
-  .play .play-foot .emote{padding:4px 8px;font-size:13px}
-  .play .play-foot .coach-tip{font-size:11px;padding:4px 7px}
-  .play .play-foot .status-row{min-height:0}
+  .play .hero-fan .fan-c{position:absolute;width:70px!important;height:98px!important;border-radius:7px;box-shadow:0 4px 12px #000b;background:#fff}
+  .play .hero-fan .fan-c0{left:-10px;bottom:-2px;transform:rotate(14deg);transform-origin:50% 100%;z-index:2}
+  .play .hero-fan .fan-c1{left:38px;bottom:-10px;transform:rotate(24deg);transform-origin:50% 100%;z-index:1}
+  .play .hero-fan .hero-fan-peek{position:absolute;left:40px;bottom:112px;z-index:4;font-size:12px;font-weight:800;background:#000c;border-radius:999px;padding:2px 7px;pointer-events:auto}
+  .play .play-foot .action-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .play .play-foot .act{padding:12px 2px;font-size:16px;white-space:nowrap}
+  .play .play-foot:has(.hero-fan) .coach-tip,.play .play-foot:has(.hero-fan) .hint-mini{margin-left:140px;text-align:center}
 }
 /* Keep the emoji button clear of Fold/Call/Raise/All-in now that your cards sit under the pills. */
 @media (max-width:520px) and (orientation:portrait){ .play .emoji-fab-wrap{bottom:236px} }
