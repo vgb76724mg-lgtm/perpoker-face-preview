@@ -63,6 +63,18 @@ class Sfx {
   fanfare() { if (!this.ok()) return; [392, 523, 659, 784, 659, 1047].forEach((f, i) => this.tone(f, 0.3, "square", 0.06, i * 0.11)); }
   bust() { if (!this.ok()) return; [392, 370, 349, 330].forEach((f, i) => this.tone(f, 0.35, "sawtooth", 0.06, i * 0.22, f * 0.97)); }
 
+  /** v1.8 Blinds posted: gentle two-tap "tap … tap" of a white cane on wood/tile (100% procedural, respects SFX on/off). */
+  caneTapCount = 0;
+  caneTap() {
+    this.caneTapCount++;
+    if (!this.ok()) return;
+    for (const w of [0, 0.17]) {
+      this.tone(1850, 0.035, "triangle", 0.14, w, 900);
+      this.tone(620, 0.05, "sine", 0.1, w, 380);
+      this.noise(0.028, 0.2, w, 0, 2600);
+    }
+  }
+
   /** v1.5 Cascading brass coins / casino chips shower (100% procedural WebAudio). */
   coinCascade(big = false, delay = 0) {
     if (!this.ok()) return;

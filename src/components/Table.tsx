@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useChipTosses, ChipTossLayer } from "./ChipToss";
 import { useFuseBoard } from "./FuseBoard";
 import type { SeatSpread } from "../lib/fuseBoard";
+import { actionPill, blindKitSeats } from "../lib/actionPill";
+import { BlindKit } from "./BlindKit";
 
 const POS_WIDE: Record<SeatSpread, number[][]> = {
   compact: [[50, 84], [12, 63], [16, 19], [50, 6], [84, 19], [88, 63]],
@@ -46,6 +48,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
   const cw = big ? 92 : tall ? 38 : 46;
   // v1.4/v1.4b chip tosses + pot pulse (respecting Fuse Board holdMs & ON/OFF)
   const [potPulse, setPotPulse] = useState(0);
+  const kitSeats = new Set(blindKitSeats(s));
   const tosses = useChipTosses(s, () => { setPotPulse((n) => n + 1); }, { enabled: fuse.chipTossesOn, holdMs: fuse.tossHoldMs });
   return (
     <div className={"felt-wrap" + (big ? " big" : "")} data-testid="poker-table" data-spread={fuse.seatSpread}>
@@ -68,6 +71,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         if (!p) return <div key={i} className="seat empty" style={{ left: POS[(i - rot + 6) % 6][0] + "%", top: POS[(i - rot + 6) % 6][1] + "%" }}><div className="empty-seat">Empty seat</div></div>;
         const k = (i - rot + 6) % 6; const [x, y] = POS[k];
         const active = s.toAct === i; const isHero = i === heroSeat;
+        const pill = actionPill(p.lastAction);
         const bub = banter.filter((b) => b.botKey === p.botKey && p.isBot && b.avatar).slice(-1)[0]; // v1.7: voice-slot (fx) lines float at the top only — no duplicate seat bubble
         // Street bets sit cleanly on an inner ellipse inside the felt, between the outward seats and the board.
         const cx = 50, cy = tall ? 50 : 46; let dx = x - cx, dy = y - cy;
@@ -77,7 +81,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         const bx = cx + dx * kk, by = cy + dy * kk;
         return (
           <div key={i}>
-            <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
+            <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "") + (kitSeats.has(i) ? " on-blind" : "") + (k === 1 || k === 2 ? " side-l" : k === 4 || k === 5 ? " side-r" : k === 3 ? " side-t" : " side-b")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
               <div className={"seat-cards" + (isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 ? " blind-clickable" : "")}
                 onClick={isHero && p.isBlind && s.phase !== "showdown" && onPeek ? onPeek : undefined}
                 title={isHero && p.isBlind && s.phase !== "showdown" ? "Tap to look at your cards" : undefined}
@@ -89,7 +93,10 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
                 {isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 && <span className="peek-tap-tag">👀 Look</span>}
               </div>
               <div className="seat-body">
-                <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 64 : isHero ? (tall ? 38 : 50) : (tall ? 32 : 42)} active={active} avatar={p.avatar} />
+                <span className="avatar-wrap">
+                  <Avatar botKey={p.botKey} name={p.name} seat={i} size={big ? 76 : isHero ? (tall ? 46 : 58) : (tall ? 40 : 50)} active={active} avatar={p.avatar} />
+                  {kitSeats.has(i) && <BlindKit kind={s.sbSeat === i ? "sb" : "bb"} />}
+                </span>
                 <div className="seat-info">
                   <div className="seat-name">{p.name}{!p.connected && !p.isBot ? " 📴" : ""}</div>
                   <div className="seat-stack">{p.busted ? "BUSTED" : p.stack.toLocaleString()}</div>
@@ -97,9 +104,9 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
                 {s.dealer === i && <div className="puck" title="Dealer"><span className="puck-q" aria-hidden="true">Q</span><span className="puck-d">D</span></div>}
                 {s.phase !== "waiting" && s.phase !== "showdown" && s.sbSeat === i && <div className="blind-tag">SB</div>}
                 {s.phase !== "waiting" && s.phase !== "showdown" && s.bbSeat === i && <div className="blind-tag bb">BB</div>}
-                {p.isBlind && p.inHand && !p.folded && s.phase !== "showdown" && <div className="blind-pill" data-testid={"blind-badge-" + i}>🙈 BLIND</div>}
               </div>
-              {p.lastAction && <div className={"action-badge " + p.lastAction.split(" ")[0].replace("!", "").toLowerCase()} data-testid={"action-" + i}>{p.lastAction}</div>}
+              {p.isBlind && p.inHand && !p.folded && s.phase !== "showdown" && <div className="blind-pill" data-testid={"blind-badge-" + i}>🙈 PLAYING BLIND</div>}
+              {pill && <div key={p.lastAction} className={"action-badge " + pill.kind} data-testid={"action-" + i} data-kind={pill.kind}>{pill.label}</div>}
               {p.handName && s.phase === "showdown" && <div className="hand-name">{p.handName}</div>}
               {(emojis[i] || []).length > 0 && <div className="emoji-pops" data-testid={"emoji-pops-" + i}>{(emojis[i] || []).map((e) => <span key={e.id} className="emoji-pop" data-testid="emoji-pop">{e.emoji}</span>)}</div>}
               {bub && <div className="bubble" data-testid="bubble">{bub.text}</div>}

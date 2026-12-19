@@ -472,5 +472,45 @@ function tdaExample1() {
   check("illegal check: out-of-turn check still 'Not your turn'", !r3.ok);
 }
 
+
+// ---------- v1.8 action pills + blinds sunglasses/cane kit ----------
+{
+  const { actionPill, blindKitSeats } = await import("../../src/lib/actionPill.js");
+  const cases: [string, string, string][] = [
+    ["SB 25", "sb", "SB 25"], ["BB 50", "bb", "BB 50"], ["CHECK", "check", "CHECK"], ["CALL 150", "call", "CALL 150"],
+    ["BET 300", "bet", "BET 300"], ["RAISE 2750", "raise", "RAISE 2,750"], ["ALL-IN! 4950", "allin", "ALL IN 4,950"], ["FOLD", "fold", "FOLD"],
+  ];
+  for (const [raw, kind, label] of cases) { const p = actionPill(raw)!; check("v1.8 pill " + raw + " -> " + label, !!p && p.kind === kind && p.label === label, JSON.stringify(p)); }
+  check("v1.8 pill: no action -> no pill", actionPill(null) === null);
+  const t = makeTable([1000, 1000, 1000, 1000]);
+  t.startHand();
+  const sb = t.seats[t.sbSeat]!, bb = t.seats[t.bbSeat]!;
+  check("v1.8 blinds: SB posted shows 'SB <amount>'", sb.lastAction === "SB " + sb.bet && actionPill(sb.lastAction)!.kind === "sb", String(sb.lastAction));
+  check("v1.8 blinds: BB posted shows 'BB <amount>'", bb.lastAction === "BB " + bb.bet && actionPill(bb.lastAction)!.kind === "bb", String(bb.lastAction));
+  const kit = blindKitSeats(t);
+  check("v1.8 blind kit (sunglasses + cane) only on SB & BB seats", kit.length === 2 && kit.includes(t.sbSeat) && kit.includes(t.bbSeat), JSON.stringify({ kit, sb: t.sbSeat, bb: t.bbSeat }));
+  // preflop actions
+  const seen = new Set<string>();
+  let guard = 0;
+  while (t.phase === "preflop" && t.toAct >= 0 && guard++ < 20) {
+    const L = t.legal(t.toAct)!;
+    const seat = t.toAct;
+    if (guard === 1 && L.canRaise) t.act(seat, "raise", L.minRaiseTo);
+    else if (guard === 2) t.act(seat, "fold");
+    else if (L.canCall) t.act(seat, "call"); else t.act(seat, "check");
+    for (const p of t.seats) if (p?.lastAction) seen.add(actionPill(p.lastAction)!.kind);
+  }
+  check("v1.8 pills seen preflop include raise + fold", seen.has("raise") && seen.has("fold"), [...seen].join(","));
+  if (t.streetHeld) t.releaseStreet();
+  const foldedKeep = t.seats.every((p) => !p || !p.folded || p.lastAction === "FOLD");
+  check("v1.8 FOLD pill stays visible after the street ends", foldedKeep && t.phase !== "preflop", t.phase);
+  const cleared = t.seats.every((p) => !p || p.folded || p.allIn || !p.inHand || p.lastAction === null || t.phase === "preflop");
+  check("v1.8 other action pills reset cleanly on the next street", cleared, t.seats.map((p) => p?.lastAction).join("|"));
+  // play to the end, then next hand resets everything
+  guard = 0;
+  while (t.phase !== "showdown" && t.phase !== "waiting" && guard++ < 60) { if (t.streetHeld) { t.releaseStreet(); continue; } const L = t.legal(t.toAct); if (t.toAct < 0 || !L) break; t.act(t.toAct, L.canCheck ? "check" : "call"); }
+  check("v1.8 blind kit hidden at showdown", blindKitSeats(t).length === 0, t.phase);
+}
+
 console.log("\n==== " + pass + " passed, " + fail + " failed ====");
 if (fail) { console.log(fails.join("\n")); process.exit(1); }
