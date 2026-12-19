@@ -179,8 +179,8 @@ function diffSounds(a: TableState | null, b: TableState) {
     }
     sfx.saloonWin(bigPot);
     if (winners.length) {
-      if (bigPot) { aoa.playCashDrawer(); aoa.playCoinTrough(12); }
-      else aoa.playCoinClink(3);
+      if (bigPot) aoa.playJackpot(); // big pot / All-In win: bell + siren whoop + till ka-ching + coin trough
+      else { aoa.playCashDrawer(); aoa.playCoinClink(3); } // vintage pub till "ka-ching!" on every regular win
     }
   }
   if (b.legal && !a.legal) sfx.yourTurn();
