@@ -32,7 +32,7 @@ export const DEFAULT_FUSE: FuseConfig = {
   nextHandMs: null,
   chipTossesOn: true,
   bidTickerOn: true,
-  coachOn: true,
+  coachOn: false,
   saloonSfxOn: true,
   blindKitOn: true,
 };
@@ -54,7 +54,7 @@ function load(): FuseConfig {
       nextHandMs: typeof p.nextHandMs === "number" ? Math.max(3000, Math.min(10000, p.nextHandMs)) : null,
       chipTossesOn: typeof p.chipTossesOn === "boolean" ? p.chipTossesOn : true,
       bidTickerOn: typeof p.bidTickerOn === "boolean" ? p.bidTickerOn : true,
-      coachOn: typeof p.coachOn === "boolean" ? p.coachOn : true,
+      coachOn: p.coachV2 && typeof p.coachOn === "boolean" ? p.coachOn : false,
       saloonSfxOn: typeof p.saloonSfxOn === "boolean" ? p.saloonSfxOn : true,
       blindKitOn: typeof p.blindKitOn === "boolean" ? p.blindKitOn : true,
     };

@@ -613,3 +613,18 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
   .bet.bet-top{margin-top:26px}
   .play .pot{top:32%}
 }
+
+/* OLL-354: symmetric edge-hugging side pills on portrait phones */
+@media (max-width: 600px) {
+  .play-table .seat.side-l {
+    left: 4px !important;
+    transform: translate(0, -50%) !important;
+    align-items: flex-start;
+  }
+  .play-table .seat.side-r {
+    left: auto !important;
+    right: 4px !important;
+    transform: translate(0, -50%) !important;
+    align-items: flex-end;
+  }
+}
