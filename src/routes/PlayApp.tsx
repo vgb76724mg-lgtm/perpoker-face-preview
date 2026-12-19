@@ -10,6 +10,7 @@ import { Bubbles } from "../components/Bubbles";
 import { QR } from "../components/QR";
 import { FreeBadge, Logo } from "../components/Badge";
 import { BOT_STYLE } from "../lib/bots";
+import { hearth } from "../audio/hearth";
 import { Avatar } from "../components/Avatar";
 import { sfx } from "../audio/sfx";
 import { shareRecap } from "../lib/recap";
@@ -21,6 +22,7 @@ import { fuseBoard } from "../lib/fuseBoard";
 import { getCoachTip } from "../lib/coach";
 
 export default function PlayApp() {
+  useEffect(() => hearth.attach(), []); // v1.7 Cosy Pub Hearth ambience on /play (single instance, stops on leave)
   const params = new URLSearchParams(location.search);
   const urlRoom = (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   const [hello, setHello] = useState<Hello | null>(urlRoom.length === 4 ? { mode: "join", room: urlRoom, name: savedName() || "Mate" } : null);

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePoker } from "../lib/socket";
 import { PokerTableView } from "../components/Table";
 import { QR } from "../components/QR";
@@ -12,8 +12,12 @@ import { SpeedDial, useApplySavedSpeed } from "../components/SpeedDial";
 import { FuseBoardPanel, useApplySavedFuse, useFuseBoard } from "../components/FuseBoard";
 import { PubBackdrop } from "../components/PubBackdrop";
 import { CheatSheetButton } from "../components/CheatSheet";
+import { hearth } from "../audio/hearth";
+import { SettingsDrawer } from "../components/TopBar";
 
 export default function TvApp() {
+  useEffect(() => hearth.attach(), []); // v1.7 Cosy Pub Hearth ambience on /tv (single instance, stops on leave)
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const hello = useMemo(() => ({ mode: "tv" as const }), []);
   const { state, room, chat, banter, emojis, send } = usePoker(hello);
   const fuse = useFuseBoard();
@@ -27,7 +31,8 @@ export default function TvApp() {
     <div className={"tv theme-" + fuse.theme} data-testid="tv-screen" data-theme={fuse.theme}>
       <div className="tv-main">
         <PubBackdrop big />
-        <div className="tv-head"><Logo size={30} /><FreeBadge /><CheatSheetButton /><AudioControls /></div>
+        <div className="tv-head"><Logo size={30} /><FreeBadge /><CheatSheetButton /><AudioControls /><button className="ibtn" onClick={() => setSettingsOpen(true)} title="Settings" data-testid="btn-settings">⚙️</button></div>
+        {settingsOpen && <SettingsDrawer onClose={() => setSettingsOpen(false)} />}
         <PokerTableView s={state} big banter={banter} emojis={emojis} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
         <div className="tv-status">{statusText(state)}</div>

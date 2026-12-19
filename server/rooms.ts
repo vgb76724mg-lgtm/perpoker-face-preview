@@ -130,11 +130,12 @@ class Room {
       this.handSeen = t.handNo;
       const s = t.lastSummary!;
       for (const w of s.winners) { const p = t.seats[w.seat]; if (p?.isBot && s.awards.some((a) => a.winners.includes(w.seat) && a.eligible.length > 1 || !s.showdown)) { this.banter(PERSONALITY[p.botKey!], "win", s.winners.length === 1 && w.amount >= t.bigBlind * 10); break; } }
-      for (const e of s.events) if (e.kind === "bustOut") { const p = t.seats[e.seat]; if (p?.isBot) this.banter(PERSONALITY[p.botKey!], "bust", true); }
+      // v1.7: a bust-out already gets its own voice-slot line (fx bustOut), so skip the second "bust" banter — no double lines.
+      for (const e of s.events) if (e.kind === "bustOut") { const p = t.seats[e.seat]; if (p?.isBot && p.botKey !== "oldbo") this.banter(PERSONALITY[p.botKey!], "bust", true); }
       { // Old Bo grumbles when he loses a contested pot (showdown loss, or caught bluffing when everyone folds to someone else)
         const bo = t.seats.findIndex((p) => p?.botKey === "oldbo");
         const bp = bo >= 0 ? t.seats[bo] : null;
-        if (bp && bp.inHand && !s.winners.some((w) => w.seat === bo) && !(bp.busted && s.events.some((e) => e.kind === "bustOut" && e.seat === bo))) this.banter(PERSONALITY.oldbo, "lose", true);
+        if (bp && bp.inHand && !s.winners.some((w) => w.seat === bo) && !(bp.busted && s.events.some((e) => e.kind === "bustOut" && e.seat === bo)) && !s.events.some((e) => e.kind === "badBeat" && e.seat === bo)) this.banter(PERSONALITY.oldbo, "lose", true); // v1.7: bad-beat voice-slot line already covers this loss
       }
       if (this.autoDeal) this.scheduleDeal();
     }

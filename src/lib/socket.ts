@@ -29,11 +29,30 @@ export function usePoker(hello: Hello | null) {
   const prev = useRef<TableState | null>(null);
   const joinedCode = useRef<string | null>(null);
 
-  const addBubble = useCallback((b: Omit<Banter, "id">) => {
+  // v1.7 voice-lap spacing: lines are QUEUED and shown one at a time (each ~3.4s + a short gap), so two
+  // characters never talk over each other and bubbles never stack. Stale lines (>9s old) are dropped, queue capped at 3.
+  const queue = useRef<{ b: Omit<Banter, "id">; at: number }[]>([]);
+  const busyUntil = useRef(0);
+  const pumpTimer = useRef<number | undefined>(undefined);
+  const pump = useCallback(() => {
+    pumpTimer.current = undefined;
+    const now = Date.now();
+    if (now < busyUntil.current) { pumpTimer.current = window.setTimeout(pump, busyUntil.current - now + 20); return; }
+    while (queue.current.length && now - queue.current[0].at > 9000) queue.current.shift();
+    const next = queue.current.shift();
+    if (!next) return;
     const id = banterId++;
-    setBanter((x) => [...x.slice(-3), { ...b, id }]);
-    setTimeout(() => setBanter((x) => x.filter((y) => y.id !== id)), 3800);
+    setBanter((x) => [...x.filter((y) => y.botKey !== next.b.botKey || !!y.avatar !== !!next.b.avatar), { ...next.b, id }].slice(-2));
+    busyUntil.current = now + 3900;
+    setTimeout(() => setBanter((x) => x.filter((y) => y.id !== id)), 3400);
+    pumpTimer.current = window.setTimeout(pump, 3920);
   }, []);
+  const addBubble = useCallback((b: Omit<Banter, "id">) => {
+    queue.current.push({ b, at: Date.now() });
+    if (queue.current.length > 3) queue.current.splice(0, queue.current.length - 3);
+    if (pumpTimer.current === undefined) pump();
+  }, [pump]);
+  useEffect(() => () => { clearTimeout(pumpTimer.current); }, []);
 
   useEffect(() => {
     if (!hello) return;
@@ -50,7 +69,7 @@ export function usePoker(hello: Hello | null) {
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
         if (m.t === "welcome") { joinedCode.current = m.room; if (m.chat) setChat(m.chat); }
-        else if (m.t === "state") { diffSounds(prev.current, m.state); prev.current = m.state; setState(m.state); setRoom(m.room); }
+        else if (m.t === "state") { voiceSlots.newHand(m.state.handNo); diffSounds(prev.current, m.state); prev.current = m.state; setState(m.state); setRoom(m.room); }
         else if (m.t === "chat") { setChat((c) => [...c.slice(-40), m]); if (m.emote) sfx.pop(); }
         else if (m.t === "emojiSeat") { setEmojis((e) => ({ ...e, [m.seat]: m.items })); const ids = (m.items as EmojiPop[]).map((x) => x.id); setTimeout(() => setEmojis((e) => ({ ...e, [m.seat]: (e[m.seat] || []).filter((x) => !ids.includes(x.id) || Date.now() - x.at < 3900) })), 4050); }
         else if (m.t === "emojiClear") { setEmojis({}); }

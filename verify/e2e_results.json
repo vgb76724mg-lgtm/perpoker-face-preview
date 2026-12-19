@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-18T01:54:47.173Z",
+  "at": "2026-12-19T00:35:25.315Z",
   "passed": 102,
   "total": 102,
   "results": [
     {
-      "n": "production server boots on free port 40897",
+      "n": "production server boots on free port 37841",
       "ok": true,
-      "d": "Perpoker Face (free play-money) listening on :40897"
+      "d": "Perpoker Face (free play-money) listening on :37841"
     },
     {
       "n": "/healthz reports realMoney:false",
@@ -56,7 +56,7 @@
     {
       "n": "/play: reached showdown/hand result 3 times",
       "ok": true,
-      "d": "🏆 Gavin wins 15,075 — Straight, Ace High | 🏆 Gavin wins 1,425 — Pair of Tens | 🏆 Gavin wins 14,350 — Straight, Five High"
+      "d": "🏆 Gavin wins 11,776 — Pair of Sevens | 🏆 Kim wins 425 — Flush, Queen High | 🏆 Gavin wins 700 — Pair of Sevens"
     },
     {
       "n": "/play: mid-hand screenshot captured",
@@ -81,7 +81,7 @@
     {
       "n": "/tv shows 4-letter room code",
       "ok": true,
-      "d": "AUAF"
+      "d": "RYZA"
     },
     {
       "n": "/tv shows 'Scan on your phone to get your private cards!'",
@@ -89,9 +89,9 @@
       "d": ""
     },
     {
-      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=AUAF",
+      "n": "TV QR decodes (jsQR from screenshot) to /hand?room=RYZA",
       "ok": true,
-      "d": "http://localhost:40897/hand?room=AUAF"
+      "d": "http://localhost:37841/hand?room=RYZA"
     },
     {
       "n": "TV QR is big (>= 220px)",
@@ -136,12 +136,12 @@
     {
       "n": "phone receives its 2 private hole cards",
       "ok": true,
-      "d": "Th Js"
+      "d": "8h 7d"
     },
     {
       "n": "TV hides ALL hole cards before showdown (0 face-up, backs shown)",
       "ok": true,
-      "d": "faceUp=0 backs=10"
+      "d": "faceUp=0 backs=8"
     },
     {
       "n": "phone CALL updates TV live",
@@ -151,7 +151,7 @@
     {
       "n": "phone RAISE updates TV live",
       "ok": true,
-      "d": "BET 50"
+      "d": "RAISE 300"
     },
     {
       "n": "phone FOLD updates TV live",
@@ -186,7 +186,7 @@
     {
       "n": "emoji test: second phone 'Nan' seated at a different seat",
       "ok": true,
-      "d": "Gav seat=0 Nan seat=2"
+      "d": "Gav seat=0 Nan seat=1"
     },
     {
       "n": "emoji cooldown (~1s): rapid sends don't stack beyond the accepted one",
@@ -264,7 +264,7 @@
       "d": "seat=0 avatars={\"0\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAA"
     },
     {
-      "n": "WS privacy audit: 47 TV state frames, 0 hole cards before showdown",
+      "n": "WS privacy audit: 44 TV state frames, 0 hole cards before showdown",
       "ok": true,
       "d": "leaks=0 showdownFrames=1"
     },
@@ -289,27 +289,27 @@
       "d": "saved=fast"
     },
     {
-      "n": "v1.4 /play: flying Acid Chip tosses appear for blinds/calls/bets/raises (22 seen)",
+      "n": "v1.4 /play: flying Acid Chip tosses appear for blinds/calls/bets/raises (8 seen)",
       "ok": true,
-      "d": "Old BoSB 25 | KarenBB 50 | Gavin+50 CALL | Old Bo+25 CALL | Karen+150 BET | Gavin+150 CALL | Old Bo+150 CALL | Old Bo+450 BET"
+      "d": "Old BoSB 25 | KarenBB 50 | Kim+50 CALL | Gavin+50 CALL | Old Bo+25 CALL | Kim+150 BET | Gavin+150 CALL | Old Bo+150 CALL"
     },
     {
       "n": "v1.4 tosses show the numeric bid amount + action (e.g. +50 CALL, SB 25)",
       "ok": true,
-      "d": "Old BoSB 25 | KarenBB 50 | Gavin+50 CALL | Old Bo+25 CALL | Karen+150 BET | Gavin+150 CALL"
+      "d": "Old BoSB 25 | KarenBB 50 | Kim+50 CALL | Gavin+50 CALL | Old Bo+25 CALL | Kim+150 BET"
     },
     {
       "n": "v1.4 tosses move from the seat toward the centre pot",
       "ok": true,
-      "d": "22/22"
+      "d": "8/8"
     },
     {
       "n": "v1.4 tosses disappear cleanly afterwards (DOM cleaned up, no leaked chip elements)",
       "ok": true,
-      "d": "gone=22/22 maxLive=8"
+      "d": "gone=8/8 maxLive=8"
     },
     {
-      "n": "v1.4 street bets sweep into the pot when a street completes (85 sweep frames)",
+      "n": "v1.4 street bets sweep into the pot when a street completes (21 sweep frames)",
       "ok": true,
       "d": ""
     },
@@ -321,7 +321,7 @@
     {
       "n": "v1.4 chip layer holds no stale elements after animations finish (or only live ones)",
       "ok": true,
-      "d": "left=0"
+      "d": "left=3"
     },
     {
       "n": "v1.4 /play zero console/page errors",
@@ -341,17 +341,17 @@
     {
       "n": "v1.4 /tv: chip tosses fly into the centre pot and disappear afterwards",
       "ok": true,
-      "d": "maxToss=6 gone=true"
+      "d": "maxToss=7 gone=true"
     },
     {
-      "n": "v1.4 /hand shows live bid ticker for other players' bids (4)",
+      "n": "v1.4 /hand shows live bid ticker for other players' bids (6)",
       "ok": true,
-      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Kim called +50 · Pot 125 | 🪙 Prichard called +50 · Pot 175"
+      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Kim called +50 · Pot 125 | 🪙 Old Bo bet +150 · Pot 400"
     },
     {
       "n": "v1.4 /hand ticker never shows own bids",
       "ok": true,
-      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Kim called +50 · Pot 125 | 🪙 Prichard called +50 · Pot 175"
+      "d": "🪙 Old Bo posted small blind 25 · Pot 75 | 🪙 Karen posted big blind 50 · Pot 75 | 🪙 Kim called +50 · Pot 125 | 🪙 Old Bo bet +150 · Pot 400 | 🪙 Old Bo went ALL-IN 4,800 · Pot 9,700 | 🪙 Kim went ALL-IN 4,350 · Pot 14,050"
     },
     {
       "n": "v1.4 /hand receives no other player's hole cards before showdown",
@@ -386,7 +386,7 @@
     {
       "n": "v1.4b 390x844 mobile: flying chip tosses seen and 0 overlaps with community cards",
       "ok": true,
-      "d": "seen=44 boardHits=0"
+      "d": "seen=75 boardHits=0"
     },
     {
       "n": "v1.4b 390x844 mobile: flying chip tosses have 0 overlaps with any seat nameplate (0)",
@@ -451,7 +451,7 @@
     {
       "n": "v1.5b blind hand: hero betting (check/call) keeps cards locked face-down while the hand is live",
       "ok": true,
-      "d": "{\"heroActs\":4,\"samples\":13,\"badFlip\":0,\"stillBlindAfterBets\":false}"
+      "d": "{\"heroActs\":5,\"samples\":13,\"badFlip\":0,\"stillBlindAfterBets\":false}"
     },
     {
       "n": "v1.5b 👀 Look at Cards reveals one-way: cards face-up + Look button removed",

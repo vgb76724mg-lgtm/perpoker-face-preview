@@ -385,3 +385,4 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 
 /* v1.5b Deal Blind: subtle "Next hand dealt blind" hint */
 .blind-next-hint{font-size:11px;font-weight:800;color:#ffe082;background:#0009;border:1px solid #ffd54f66;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.hearth-btn.off{filter:grayscale(1)}

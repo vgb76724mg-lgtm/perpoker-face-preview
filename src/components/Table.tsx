@@ -68,7 +68,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         if (!p) return <div key={i} className="seat empty" style={{ left: POS[(i - rot + 6) % 6][0] + "%", top: POS[(i - rot + 6) % 6][1] + "%" }}><div className="empty-seat">Empty seat</div></div>;
         const k = (i - rot + 6) % 6; const [x, y] = POS[k];
         const active = s.toAct === i; const isHero = i === heroSeat;
-        const bub = banter.filter((b) => b.botKey === p.botKey && p.isBot).slice(-1)[0];
+        const bub = banter.filter((b) => b.botKey === p.botKey && p.isBot && b.avatar).slice(-1)[0]; // v1.7: voice-slot (fx) lines float at the top only — no duplicate seat bubble
         // Street bets sit cleanly on an inner ellipse inside the felt, between the outward seats and the board.
         const cx = 50, cy = tall ? 50 : 46; let dx = x - cx, dy = y - cy;
         if (tall && Math.abs(dy) < 12 && Math.abs(dx) > 10) dy += dx < 0 ? 10 : -10;
