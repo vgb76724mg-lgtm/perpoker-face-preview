@@ -118,7 +118,7 @@ button{font:inherit;cursor:pointer}a{color:#ffd54f}
   .topbar{padding:5px 8px;gap:5px}.topbar .logo{font-size:16px!important}.vol{width:46px}.ibtn{min-width:32px;height:32px;font-size:15px}
   .play-main{padding:2px 4px}
   .felt-wrap{aspect-ratio:.72/1;width:min(100%,calc((100dvh - 208px) * .72));max-height:100%}
-  .felt{inset:12% 11% 14% 11%;border-radius:46%/50%;border-width:10px}
+  .felt{inset:12% 13% 14% 13%;border-radius:46%/50%;border-width:8px}
   .pot{top:15%;padding:3px 10px;font-size:12px}
   .board{top:57%;gap:3px}
   .result-banner{top:72%;font-size:11px;padding:4px 10px}
@@ -538,7 +538,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 @media (max-width:600px){.result-banner.winner-callout.below-board{top:27%}.result-banner.winner-callout{max-width:80%}}
 
 /* Once-per-phone first-time prompt on the Invite Friend button */
-.invite-hint{position:fixed;z-index:10050;box-sizing:border-box;max-width:min(250px,calc(100vw - 16px));background:#fff6d6;color:#1b1206;border:2px solid #1b1206;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px;line-height:1.25;text-align:center;box-shadow:0 4px 14px #000a;pointer-events:auto;cursor:pointer;opacity:0;transition:opacity .35s ease;font-family:inherit}
+.invite-hint{position:fixed;z-index:10050;box-sizing:border-box;max-width:min(250px,calc(100vw - 16px));background:#fff6d6;color:#1b1206;border:2px solid #1b1206;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px;line-height:1.25;text-align:center;box-shadow:0 4px 14px #000a;pointer-events:none;cursor:default;opacity:0;transition:opacity .35s ease;font-family:inherit}
 .invite-hint.show{opacity:1}
 .invite-hint::before{content:"";position:absolute;left:var(--arrow-x,50%);width:12px;height:12px;background:#fff6d6;border-left:2px solid #1b1206;border-top:2px solid #1b1206;transform:translateX(-50%) rotate(45deg)}
 .invite-hint[data-place="below"]::before{top:-8px}
@@ -561,3 +561,33 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 @media (prefers-reduced-motion: reduce) {
   .aoa-next-pulse, .aoa-next-pulse-soft { animation: none; outline: 3px solid #ffd65a; outline-offset: 2px; }
 }
+
+/* Ghosted corner "+ Friend" nudge: see-through, slow soft pulse, crisp on tap/hover. Never covers cards, chips or buttons. */
+.friend-nudge.invite-friend-btn{position:fixed;left:6px;top:78px;z-index:34;min-height:26px;padding:3px 9px;font-size:11px;font-weight:800;letter-spacing:.2px;color:#eafff1;background:rgba(20,40,28,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);border:1px solid rgba(190,255,210,.38);border-radius:999px;box-shadow:0 0 8px rgba(120,255,170,.18);animation:friendNudgePulse 3.2s ease-in-out infinite}
+@keyframes friendNudgePulse{0%,100%{opacity:.42;box-shadow:0 0 4px rgba(120,255,170,.10)}50%{opacity:.85;box-shadow:0 0 12px rgba(120,255,170,.38)}}
+.friend-nudge.invite-friend-btn:hover,.friend-nudge.invite-friend-btn:active,.friend-nudge.invite-friend-btn:focus-visible{animation:none;opacity:1;background:rgba(20,40,28,.88);border-color:#ffd54f}
+@media (prefers-reduced-motion:reduce){.friend-nudge.invite-friend-btn{animation:none;opacity:.7}}
+
+/* Phone portrait: your 2 hole cards fan up out of the bottom-left corner; controls sit to their right. */
+.hero-fan{display:none}
+@media (max-width:520px) and (orientation:portrait){
+  .play .seat.hero .seat-cards{display:none}
+  .play .play-foot{position:relative;padding-left:140px;min-height:176px;justify-content:flex-end}
+  .play .hero-fan{display:block;position:absolute;left:0;bottom:0;width:136px;height:150px;z-index:3;overflow:visible;pointer-events:none}
+  .play .hero-fan.folded{opacity:.45}
+  .play .hero-fan .fan-c{position:absolute;bottom:-26px;border-radius:7px;box-shadow:0 3px 10px #000a;background:#fff}
+  .play .hero-fan .fan-c0{left:16px;bottom:-10px;transform:rotate(-9deg);transform-origin:50% 100%;z-index:2}
+  .play .hero-fan .fan-c1{left:56px;bottom:-16px;transform:rotate(10deg);transform-origin:50% 100%;z-index:1}
+  .play .hero-fan .hero-fan-peek{position:absolute;left:8px;bottom:96px;z-index:4;font-size:12px;font-weight:800;background:#000c;border-radius:999px;padding:2px 7px;pointer-events:auto}
+  .play .play-foot .action-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .play .play-foot .act{padding:9px 4px;font-size:15px}
+  .play .play-foot .emotes{justify-content:flex-start;gap:4px;overflow-x:auto;max-width:100%}
+  .play .play-foot .emote{padding:4px 8px;font-size:13px}
+  .play .play-foot .coach-tip{font-size:11px;padding:4px 7px}
+  .play .play-foot .status-row{min-height:0}
+}
+/* Keep the emoji button clear of Fold/Call/Raise/All-in now that your cards sit under the pills. */
+@media (max-width:520px) and (orientation:portrait){ .play .emoji-fab-wrap{bottom:236px} }
+
+.seat.seat-right .seat-body{flex-direction:row-reverse;text-align:right;padding:4px 4px 4px 10px}
+@media (max-width:520px) and (orientation:portrait){ .play .emoji-fab-wrap{bottom:192px;right:8px} }

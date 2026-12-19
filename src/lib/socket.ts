@@ -29,6 +29,7 @@ export function usePoker(hello: Hello | null) {
   const wsRef = useRef<WebSocket | null>(null);
   const prev = useRef<TableState | null>(null);
   const joinedCode = useRef<string | null>(null);
+  const lastRx = useRef(Date.now());
 
   // v1.7 voice-lap spacing: lines are QUEUED and shown one at a time (each ~3.4s + a short gap), so two
   // characters never talk over each other and bubbles never stack. Stale lines (>9s old) are dropped, queue capped at 3.
@@ -62,15 +63,27 @@ export function usePoker(hello: Hello | null) {
       const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/poker");
       wsRef.current = ws;
       ws.onopen = () => {
+        lastRx.current = Date.now();
         setConnected(true);
         // after a reconnect re-join the same room instead of creating a new one
         const h = joinedCode.current && hello.mode !== "tv" ? { mode: "join", room: joinedCode.current, name: hello.name } : hello;
         ws.send(JSON.stringify({ t: "hello", playerId: playerId(), ...h }));
       };
       ws.onmessage = (ev) => {
-        const m = JSON.parse(ev.data);
+        lastRx.current = Date.now();
+        let m: any;
+        try { m = JSON.parse(ev.data); } catch { return; }
         if (m.t === "welcome") { joinedCode.current = m.room; if (m.chat) setChat(m.chat); }
-        else if (m.t === "state") { voiceSlots.newHand(m.state.handNo); diffSounds(prev.current, m.state); prev.current = m.state; setState(m.state); setRoom(m.room); }
+        else if (m.t === "pong") { /* keepalive reply */ }
+        else if (m.t === "state") {
+          // Apply the table state FIRST so a sound/voice glitch can never freeze the game on screen.
+          const before = prev.current;
+          prev.current = m.state;
+          setState(m.state);
+          setRoom(m.room);
+          try { voiceSlots.newHand(m.state.handNo); } catch (e) { console.warn("voice slot skipped", e); }
+          try { diffSounds(before, m.state); } catch (e) { console.warn("sound cue skipped", e); }
+        }
         else if (m.t === "chat") { setChat((c) => [...c.slice(-40), m]); if (m.emote) sfx.pop(); }
         else if (m.t === "emojiSeat") { setEmojis((e) => ({ ...e, [m.seat]: m.items })); const ids = (m.items as EmojiPop[]).map((x) => x.id); setTimeout(() => setEmojis((e) => ({ ...e, [m.seat]: (e[m.seat] || []).filter((x) => !ids.includes(x.id) || Date.now() - x.at < 3900) })), 4050); }
         else if (m.t === "emojiClear") { setEmojis({}); }
@@ -86,7 +99,24 @@ export function usePoker(hello: Hello | null) {
     };
     const fatalRef = { current: false };
     connect();
-    return () => { closed = true; clearTimeout(retry); wsRef.current?.close(); };
+    // Keepalive: ping every 5s; if nothing at all arrives for 14s the link is dead (e.g. a tunnel/iPhone
+    // drop that never fired "close") -> close it so onclose reconnects and re-joins the same room.
+    const beat = window.setInterval(() => {
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== 1) return;
+      if (Date.now() - lastRx.current > 14000) { try { ws.close(); } catch { /* ignore */ } return; }
+      try { ws.send(JSON.stringify({ t: "ping" })); } catch { /* ignore */ }
+    }, 5000);
+    const wake = () => {
+      if (document.visibilityState !== "visible") return;
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== 1) return;
+      if (Date.now() - lastRx.current > 8000) { try { ws.close(); } catch { /* ignore */ } }
+      else { try { ws.send(JSON.stringify({ t: "ping" })); } catch { /* ignore */ } }
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
+    return () => { closed = true; clearTimeout(retry); clearInterval(beat); document.removeEventListener("visibilitychange", wake); window.removeEventListener("online", wake); wsRef.current?.close(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hello && JSON.stringify(hello)]);
 
@@ -94,10 +124,31 @@ export function usePoker(hello: Hello | null) {
   return { state, room, chat, banter, emojis, error, fatal, connected, send };
 }
 
+const pfWinStreaks = new Map<string, number>();
+
+function showPfHotStreak(name: string, count: number) {
+  if (typeof document === "undefined") return;
+  let el = document.getElementById("aoa-hot-streak");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "aoa-hot-streak";
+    el.setAttribute("data-testid", "hot-streak-badge");
+    el.style.cssText = "position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:10080;background:linear-gradient(135deg,#ff7a18,#ffd54f);color:#1a1004;font:800 14px/1.1 system-ui,sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.45);border:2px solid #fff3c4;pointer-events:none;transition:opacity .3s";
+    document.body.appendChild(el);
+  }
+  el.textContent = `🔥 Hot Streak! ${name} ×${count}`;
+  el.style.opacity = "1";
+  clearTimeout((el as any)._t);
+  (el as any)._t = setTimeout(() => { if (el) el.style.opacity = "0"; }, 2600);
+}
+
 function diffSounds(a: TableState | null, b: TableState) {
-  if (!a || a.handNo !== b.handNo) { if (b.phase === "preflop") { sfx.deal(Math.min(6, b.seats.filter((s) => s?.inHand).length) * 2); sfx.saloonDealSting(b.handNo); if (b.sbSeat >= 0 || b.bbSeat >= 0) sfx.caneTap(); }
-    if (!a && b.phase !== "waiting") aoa.playTokenDrop(); // brass token drop when you sit down / join the table
-    return; }
+  if (!a || a.handNo !== b.handNo) {
+    if (a && a.handNo !== b.handNo) aoa.playRoundSweep();
+    if (b.phase === "preflop") { sfx.deal(Math.min(6, b.seats.filter((s) => s?.inHand).length) * 2); sfx.saloonDealSting(b.handNo); if (b.sbSeat >= 0 || b.bbSeat >= 0) sfx.caneTap(); }
+    if (!a && b.phase !== "waiting") aoa.playTokenDrop();
+    return;
+  }
   if (b.board.length > a.board.length) sfx.deal(b.board.length - a.board.length);
   b.seats.forEach((s, i) => {
     const o = a.seats[i];
@@ -105,10 +156,29 @@ function diffSounds(a: TableState | null, b: TableState) {
     const act = s.lastAction;
     if (act.startsWith("CHECK")) sfx.knock();
     else if (act.startsWith("FOLD")) sfx.fold();
-    else if (act.startsWith("ALL-IN")) { /* stinger comes from fx */ sfx.chips(4); }
+    else if (act.startsWith("ALL-IN")) { sfx.chips(4); }
     else if (/^(CALL|BET|RAISE)/.test(act)) sfx.chips(act.startsWith("CALL") ? 2 : 3);
-    if (/^(CALL|BET|RAISE|ALL-IN)/.test(act)) aoa.playCoinClink(2); // brass coin clinks on bets / calls
+    if (/^(CALL|BET|RAISE|ALL-IN)/.test(act)) aoa.playCoinClink(2);
   });
-  if (b.phase === "showdown" && a.phase !== "showdown") { const bigPot = b.pot >= b.bigBlind * 12 || !!b.summary?.showdown || !!b.summary?.events?.some((e) => e.kind === "allin"); sfx.saloonWin(bigPot); if (b.summary?.winners?.length !== 0) aoa.playCoinCascade(bigPot); } // coin cascade on the pot win
+  if (b.phase === "showdown" && a.phase !== "showdown") {
+    const bigPot = b.pot >= b.bigBlind * 12 || !!b.summary?.showdown || !!b.summary?.events?.some((e) => e.kind === "allin");
+    const winners = b.summary?.winners || [];
+    const winnerNames = new Set(winners.map((w: any) => w.name).filter(Boolean));
+    for (const s of b.seats) {
+      if (!s) continue;
+      if (winnerNames.has(s.name)) {
+        const next = (pfWinStreaks.get(s.name) || 0) + 1;
+        pfWinStreaks.set(s.name, next);
+        if (next >= 2) showPfHotStreak(s.name, next);
+      } else {
+        pfWinStreaks.set(s.name, 0);
+      }
+    }
+    sfx.saloonWin(bigPot);
+    if (winners.length) {
+      if (bigPot) { aoa.playCashDrawer(); aoa.playCoinTrough(12); }
+      else aoa.playCoinClink(3);
+    }
+  }
   if (b.legal && !a.legal) sfx.yourTurn();
 }

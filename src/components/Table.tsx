@@ -16,9 +16,9 @@ const POS_WIDE: Record<SeatSpread, number[][]> = {
   wide:    [[50, 91], [6, 68],  [10, 13], [50, 2], [90, 13], [94, 68]],
 };
 const POS_TALL: Record<SeatSpread, number[][]> = {
-  compact: [[50, 88], [21, 69], [21, 29], [50, 9], [79, 29], [79, 69]],
-  roomy:   [[50, 92], [16, 74], [16, 24], [50, 6], [84, 24], [84, 74]],
-  wide:    [[50, 95], [13, 77], [13, 21], [50, 4], [87, 21], [87, 77]],
+  compact: [[50, 88], [15, 69], [15, 29], [50, 9], [85, 29], [85, 69]],
+  roomy:   [[50, 92], [11, 73], [11, 23], [50, 6], [89, 23], [89, 73]],
+  wide:    [[50, 95], [9, 76],  [9, 20],  [50, 4], [91, 20], [91, 76]],
 };
 const POS_TV: Record<SeatSpread, number[][]> = {
   compact: [[50, 84], [12, 63], [16, 23], [50, 11], [84, 23], [88, 63]],
@@ -42,6 +42,9 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
   const rot = heroSeat >= 0 ? heroSeat : 0;
   const tall = !big && typeof window !== "undefined" && window.innerWidth < 600;
   const POS = (tall ? POS_TALL : big ? POS_TV : POS_WIDE)[fuse.seatSpread];
+  // Phone portrait: keep the top seat (and its badges above it) fully below the header.
+  const narrowPhone = tall && typeof window !== "undefined" && window.innerWidth <= 520;
+  const seatY = (k: number, y: number) => (narrowPhone && k === 3 ? Math.max(y, 17) : y);
   // Showdown spotlight: winning seats + the exact 5 cards of the winning hand(s) (same data on /play, /tv and multiplayer).
   const fx = showdownFx(s);
   const winners = fx.winners;
@@ -100,7 +103,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         {s.phase === "waiting" && <div className="result-banner waiting">Waiting for the deal…</div>}
       </div>
       {s.seats.map((p, i) => {
-        if (!p) return <div key={i} className="seat empty" style={{ left: POS[(i - rot + 6) % 6][0] + "%", top: POS[(i - rot + 6) % 6][1] + "%" }}><div className="empty-seat">Empty seat</div></div>;
+        if (!p) return <div key={i} className="seat empty" style={{ left: POS[(i - rot + 6) % 6][0] + "%", top: seatY((i - rot + 6) % 6, POS[(i - rot + 6) % 6][1]) + "%" }}><div className="empty-seat">Empty seat</div></div>;
         const k = (i - rot + 6) % 6; const [x, y] = POS[k];
         const active = s.toAct === i; const isHero = i === heroSeat;
         const pill = actionPill(p.lastAction);
@@ -118,7 +121,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
         const pushX = Math.round((vx / vlen) * pushPx * 10) / 10, pushY = Math.round((vy / vlen) * pushPx * 10) / 10;
         return (
           <div key={i}>
-            <div className={"seat" + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (fx.active && !winners.has(i) && p.inHand ? " showdown-loser" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "") + (kitSeats.has(i) ? " on-blind" : "") + (k === 1 || k === 2 ? " side-l" : k === 4 || k === 5 ? " side-r" : k === 3 ? " side-t" : " side-b")} style={{ left: x + "%", top: y + "%" }} data-testid={"seat-" + i}>
+            <div className={"seat" + (k === 4 || k === 5 ? " seat-right" : "") + (active ? " to-act" : "") + (p.folded ? " folded" : "") + (winners.has(i) ? " winner" : "") + (fx.active && !winners.has(i) && p.inHand ? " showdown-loser" : "") + (isHero ? " hero" : "") + (p.busted ? " busted" : "") + (kitSeats.has(i) ? " on-blind" : "") + (k === 1 || k === 2 ? " side-l" : k === 4 || k === 5 ? " side-r" : k === 3 ? " side-t" : " side-b")} style={{ left: x + "%", top: seatY(k, y) + "%" }} data-testid={"seat-" + i}>
               <div className={"seat-cards" + (pushedBlind ? " blind-pushed" : "") + (isHero && p.isBlind && s.phase !== "showdown" && p.holeCount > 0 ? " blind-clickable" : "")}
                 onClick={isHero && p.isBlind && s.phase !== "showdown" && onPeek ? onPeek : undefined}
                 title={isHero && p.isBlind && s.phase !== "showdown" ? "Tap to look at your cards" : undefined}

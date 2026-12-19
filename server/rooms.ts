@@ -115,15 +115,35 @@ class Room {
     }
   }
 
+  streetHeldSince = 0;
+  streetWatchdog: ReturnType<typeof setInterval> | null = null;
+  releaseHeldStreet() {
+    const t = this.table;
+    if (!t.streetHeld) return;
+    try { t.releaseStreet(); } catch (e) { console.error("releaseStreet failed", e); (t as any).streetHeld = false; }
+    try { this.afterChange(); } catch (e) { console.error("afterChange failed", e); try { this.broadcast(); } catch { /* ignore */ } }
+  }
+  ensureStreetWatchdog() {
+    if (this.streetWatchdog) return;
+    this.streetWatchdog = setInterval(() => {
+      const t = this.table;
+      if (t.streetHeld && !this.streetTimer && Date.now() - this.streetHeldSince > Math.max(1500, this.streetDelay()) + 3000) this.releaseHeldStreet();
+    }, 1000);
+    this.streetWatchdog.unref?.();
+  }
+
   afterChange() {
+    this.ensureStreetWatchdog();
     this.flushEvents();
     const t = this.table;
     if (t.streetHeld) { // v1.4: bets stay on the felt for a readable beat, then sweep into the pot as the next street / showdown lands
-      this.broadcast();
+      // Arm the release FIRST so nothing in the broadcast can leave the table stuck on "Bets sweeping into the pot…".
+      this.streetHeldSince = Date.now();
       if (!this.streetTimer) this.streetTimer = setTimeout(() => {
         this.streetTimer = null;
-        if (t.streetHeld) { t.releaseStreet(); this.afterChange(); }
+        this.releaseHeldStreet();
       }, this.streetDelay());
+      try { this.broadcast(); } catch (e) { console.error("broadcast failed", e); }
       return;
     }
     if (t.phase === "showdown" && this.handSeen !== t.handNo) {
@@ -277,13 +297,14 @@ class Room {
     if (this.clients.size === 0) this.idleTimer = setTimeout(() => this.destroy(), 10 * 60 * 1000);
     else { this.broadcast(); this.scheduleBot(); }
   }
-  destroy() { for (const tm of [this.botTimer, this.dealTimer, this.idleTimer, this.streetTimer]) if (tm) clearTimeout(tm); rooms.delete(this.code); }
+  destroy() { for (const tm of [this.botTimer, this.dealTimer, this.idleTimer, this.streetTimer]) if (tm) clearTimeout(tm); if (this.streetWatchdog) clearInterval(this.streetWatchdog); rooms.delete(this.code); }
 }
 
 export function attach(ws: WebSocket) {
   const c: Client = { ws, playerId: null, role: "spectator", name: "Player", room: null, isHost: false };
   ws.on("message", (raw) => {
     let m: any; try { m = JSON.parse(String(raw)); } catch { return; }
+    if (m && m.t === "ping") { send(c, { t: "pong", at: Date.now() }); return; }
     if (m.t === "hello") {
       if (c.room) return;
       c.playerId = typeof m.playerId === "string" && /^[\w-]{8,64}$/.test(m.playerId) ? m.playerId : randomUUID();

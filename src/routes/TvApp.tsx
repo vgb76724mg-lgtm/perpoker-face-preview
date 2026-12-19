@@ -18,6 +18,21 @@ import { hearth } from "../audio/hearth";
 import { SettingsDrawer } from "../components/TopBar";
 import { InviteFriendButton } from "../components/InviteFriend";
 
+/** True on portrait or narrow (<=760px) screens, kept live on rotate/resize. */
+function useNarrowTv() {
+  const q = "(max-width: 760px), (orientation: portrait)";
+  const [n, setN] = useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(q).matches);
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const m = window.matchMedia(q);
+    const f = () => setN(m.matches);
+    f();
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  return n;
+}
+
 export default function TvApp() {
   useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
   useEffect(() => hearth.attach(), []); // v1.7 Cosy Pub Hearth ambience on /tv (single instance, stops on leave)
@@ -25,26 +40,33 @@ export default function TvApp() {
   const hello = useMemo(() => ({ mode: "tv" as const }), []);
   const { state, room, chat, banter, emojis, send } = usePoker(hello);
   const [qrManual, setQrManual] = useTvQrToggle(state?.phase);
+  const narrowTv = useNarrowTv();
   const fuse = useFuseBoard();
   useApplySavedSpeed(room, send);
   useApplySavedFuse(room, send);
   if (!state || !room) return <div className="lobby"><Logo size={48} /><p>Setting up the living-room table…</p><FreeBadge /></div>;
   const handUrl = location.origin + "/hand?room=" + room.code;
+  // Exactly ONE join QR on the TV at a time: the built-in side-panel card on the start menu (waiting),
+  // the clean centred big card between rounds, or the centred card when the host taps 📱 QR.
+  // Narrow/portrait screens stack the side panel below the fold, so the start menu uses the centred big card there instead.
+  const qrShown = qrManual === null ? state.phase === "waiting" || state.phase === "showdown" : qrManual;
+  const sideQrVisible = (qrManual === null ? state.phase === "waiting" : qrManual && state.phase === "waiting");
+  const bigQrVisible = qrShown && !sideQrVisible;
   const humans = state.seats.filter((p) => p && !p.isBot).length;
   const host = (m: Record<string, unknown>) => { sfx.unlock(); send(m); };
   return (
-    <div className={"tv theme-" + fuse.theme} data-testid="tv-screen" data-theme={fuse.theme}>
+    <div className={"tv theme-" + fuse.theme} data-testid="tv-screen" data-theme={fuse.theme} data-qr={sideQrVisible ? "side" : bigQrVisible ? "big" : "off"}>
       <div className="tv-main">
         <PubBackdrop big />
-        <div className="tv-head"><Logo size={30} /><FreeBadge /><CheatSheetButton /><AudioControls /><button className={"ibtn tv-qr-toggle" + (qrManual ? " on" : "")} onClick={() => setQrManual(!(qrManual === null ? state.phase === "waiting" || state.phase === "showdown" : qrManual))} title="Show / hide big join QR" aria-pressed={qrManual === null ? state.phase === "waiting" || state.phase === "showdown" : qrManual} data-testid="tv-qr-toggle">📱 QR</button><button className="ibtn" onClick={() => setSettingsOpen(true)} title="Settings" data-testid="btn-settings">⚙️</button></div>
+        <div className="tv-head"><Logo size={30} /><FreeBadge /><CheatSheetButton /><AudioControls /><button className={"ibtn tv-qr-toggle" + (qrShown ? " on" : "")} onClick={() => setQrManual(!qrShown)} title="Show / hide big join QR" aria-pressed={qrShown} data-testid="tv-qr-toggle">📱 QR</button><button className="ibtn" onClick={() => setSettingsOpen(true)} title="Settings" data-testid="btn-settings">⚙️</button></div>
         {settingsOpen && <SettingsDrawer onClose={() => setSettingsOpen(false)} />}
         <PokerTableView s={state} big banter={banter} emojis={emojis} />
         <Bubbles items={banter.filter((b) => !b.avatar)} />
-        <TvIntervalQr url={handUrl} code={room.code} phase={state.phase} game="Perpoker Face" manual={qrManual} />
+        <TvIntervalQr show={bigQrVisible} url={handUrl} code={room.code} phase={state.phase} game="Perpoker Face" />
         <div className="tv-status">{statusText(state)}</div>
       </div>
       <aside className="tv-side">
-        <div className="tv-qr-card">
+        <div className="tv-qr-card" hidden={!sideQrVisible}>
           <QR url={handUrl} size={250} testId="tv-qr" />
           <div className="tv-code" data-testid="tv-code">{room.code}</div>
           <div className="tv-scan">📱 Scan on your phone to get your private cards!</div>

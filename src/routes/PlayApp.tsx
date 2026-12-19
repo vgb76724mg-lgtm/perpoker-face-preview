@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { aoa } from "../audio/aoa";
 import { usePoker, savedName, saveName, type Hello } from "../lib/socket";
 import { PokerTableView } from "../components/Table";
+import { PlayingCard } from "../components/Card";
 import { ActionBar } from "../components/ActionBar";
 import { TopBar } from "../components/TopBar";
 import { EmojiFab } from "../components/EmojiFab";
@@ -105,12 +106,20 @@ function Game({ hello }: { hello: Hello }) {
         {showChat && <div className="chat-pop"><ChatPanel chat={chat} send={send} /></div>}
       </main>
       <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} />
+      {state.youSeat >= 0 && <InviteFriendButton game="Perpoker Face" getUrl={() => inviteUrl} className="friend-nudge" label="+ Friend" testId="btn-friend-nudge" />}
       {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={(p) => { setProf(p); saveProfile(p); send({ t: "avatar", avatar: profileToAvatar(p) }); }} onClose={() => setEditProf(false)} />}
       <footer className="play-foot">
+        {me && me.holeCount > 0 && (
+          <div className={"hero-fan" + (me.folded ? " folded" : "")} data-testid="hero-fan"
+            onClick={isBlind ? peekNow : undefined} title={isBlind ? "Tap to look at your cards" : undefined}>
+            {me.hole.length === 2 && !isBlind
+              ? me.hole.map((c, i) => <PlayingCard key={c} card={c} w={64} bigIndex className={"fan-c fan-c" + i} />)
+              : [0, 1].map((j) => <PlayingCard key={j} faceDown w={64} className={"fan-c fan-c" + j} />)}
+            {isBlind && <span className="hero-fan-peek">👀 Look</span>}
+          </div>
+        )}
         {state.youSeat >= 0 && (
           <div className="play-helpers">
-            <InviteFriendButton game="Perpoker Face" getUrl={() => inviteUrl} />
-            <button className={"blind-btn" + (blindPref ? " on" : "")} data-testid="btn-play-blind" aria-pressed={blindPref} title="Deal new hands blind (applies from the next hand)" onClick={() => toggleBlind(!blindPref)}>{blindPref ? "🙈 Deal Blind: ON" : "🙈 Deal Blind: OFF"}</button>
             {canLook && <button className="peek-btn" data-testid="btn-peek" onClick={peekNow}>👀 Look at Cards</button>}
             {blindHint && <span className="blind-next-hint" data-testid="blind-next-hint">{blindHint}</span>}
             {coachTip && <div className={"coach-tip " + coachTip.tone} data-testid="coach-tip"><b>💡 {coachTip.badge}:</b> {coachTip.text}</div>}
