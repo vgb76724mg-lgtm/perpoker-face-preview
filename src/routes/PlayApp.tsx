@@ -128,7 +128,7 @@ function Game({ hello }: { hello: Hello }) {
         {state.legal ? <ActionBar legal={state.legal} send={send} /> : (
           <div className="status-row">
             <span className="hint" data-testid="hand-hint">{isBlind ? "🙈 Playing Blind" : state.hint ? "🃏 " + state.hint : ""}</span>
-            <span className="status">{statusText(state)}</span>
+            <span className="status" data-testid="hand-status">{(room as any).waitingNextHand || (me && !me.inHand && state.phase !== "waiting" && state.phase !== "showdown" && !me.busted) ? "You're seated — dealt in next hand!" : statusText(state)}</span>
             {me?.busted && <button className="big-btn small" data-testid="btn-rebuy" onClick={() => { aoa.playTokenDrop(); send({ t: "rebuy" }); }}>Free Rebuy ({state.startingStack.toLocaleString()})</button>}
             {room.isHost && (state.phase === "waiting" || (state.phase === "showdown" && !room.autoDeal)) && <button className="big-btn small aoa-next-pulse" data-testid="btn-deal" onClick={() => send({ t: "start" })}>Deal Hand</button>}
             {room.isHost && room.freeSeats > 0 && state.phase !== "preflop" && room.mode !== "solo" && <button className="big-btn small ghost" onClick={() => send({ t: "fillBots", count: 5 })}>+ Fill Empty Seats</button>}

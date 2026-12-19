@@ -149,6 +149,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
                 {s.phase !== "waiting" && s.phase !== "showdown" && s.bbSeat === i && <div className="blind-tag bb">BB</div>}
               </div>
               {p.isBlind && p.inHand && !p.folded && s.phase !== "showdown" && <div className="blind-pill" data-testid={"blind-badge-" + i}>🙈 PLAYING BLIND</div>}
+              {(p as any).waitingNext && <div className="angry-next" data-testid={"angry-next-" + i}>😠 Next hand</div>}
               {pill && <div key={p.lastAction} className={"action-badge " + pill.kind} data-testid={"action-" + i} data-kind={pill.kind}>{pill.label}</div>}
               {p.handName && s.phase === "showdown" && <div className="hand-name">{p.handName}</div>}
               {winners.has(i) && <div className="winner-pill" data-testid={"winner-pill-" + i}>{winnerPill(fx, i)}</div>}

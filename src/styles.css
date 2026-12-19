@@ -577,8 +577,8 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
   .play .hero-fan{display:block;position:absolute;left:0;bottom:calc(100% - 18px);width:160px;height:150px;z-index:6;overflow:visible;pointer-events:none}
   .play .hero-fan.folded{opacity:.45}
   .play .hero-fan .fan-c{position:absolute;width:70px!important;height:98px!important;border-radius:7px;box-shadow:0 4px 12px #000b;background:#fff}
-  .play .hero-fan .fan-c0{left:-10px;bottom:-2px;transform:rotate(14deg);transform-origin:50% 100%;z-index:2}
-  .play .hero-fan .fan-c1{left:38px;bottom:-10px;transform:rotate(24deg);transform-origin:50% 100%;z-index:1}
+  .play .hero-fan .fan-c0{left:-10px;bottom:-2px;transform:rotate(14deg);transform-origin:50% 100%;z-index:1}
+  .play .hero-fan .fan-c1{left:46px;bottom:-10px;transform:rotate(24deg);transform-origin:50% 100%;z-index:2}
   .play .hero-fan .hero-fan-peek{position:absolute;left:40px;bottom:112px;z-index:4;font-size:12px;font-weight:800;background:#000c;border-radius:999px;padding:2px 7px;pointer-events:auto}
   .play .play-foot .action-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
   .play .play-foot .act{padding:12px 2px;font-size:16px;white-space:nowrap}
@@ -589,3 +589,16 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 
 .seat.seat-right .seat-body{flex-direction:row-reverse;text-align:right;padding:4px 4px 4px 10px}
 @media (max-width:520px) and (orientation:portrait){ .play .emoji-fab-wrap{bottom:192px;right:8px} }
+/* OLL-344: smaller, sleeker FREE PLAY-MONEY pill in the play/hand header (lobby & TV unchanged). */
+.topbar .free-badge.compact,.hand .free-badge.compact,.hand-head .free-badge.compact{font-size:8px;padding:1px 6px;border-width:1px;letter-spacing:.2px;opacity:.85}
+/* OLL-344: smaller phones (375x667 class) — slimmer outer padding and table rail so the felt spreads closer to the screen edges. */
+@media (max-width:390px) and (orientation:portrait){
+  .play .play-main{padding:1px 0}
+  .play .felt-wrap{width:100%}
+  .play .felt{inset:10% 5% 11% 5%;border-width:5px;box-shadow:inset 0 0 30px #0009,0 0 0 2px #c8a165,0 12px 30px #000c}
+  .play .play-foot{padding-left:4px;padding-right:4px}
+  .play .play-foot .action-row{gap:4px}
+  .play .play-foot .act{font-size:15px;padding:11px 1px}
+}
+/* OLL-344: friend seated mid-hand at a multi-human table — angry/impatient face until the next deal. */
+.angry-next{margin-top:3px;font-size:10px;font-weight:900;padding:1px 6px;border-radius:999px;background:#b71c1c;color:#fff;white-space:nowrap;animation:pop2 .25s}
