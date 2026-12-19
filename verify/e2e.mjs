@@ -489,7 +489,7 @@ try {
       street: document.querySelector('[data-testid="val-street-sweep"]')?.textContent,
       deal: document.querySelector('[data-testid="val-next-hand"]')?.textContent,
     }));
-    check("v1.4b Fuse Board Shortcuts shows new slower Relaxed defaults (2.6s / 1.7s / 1.8s / 7.5s)", fuseVals.bot === "2.6s" && fuseVals.hold === "1.7s" && fuseVals.street === "1.8s" && fuseVals.deal === "7.5s", JSON.stringify(fuseVals));
+    check("v1.4b Fuse Board Shortcuts shows new slower Relaxed defaults (2.6s / 1.7s / 1.8s / 7.5s)", fuseVals.bot === "3.4s" && fuseVals.hold === "2.1s" && fuseVals.street === "2.4s" && fuseVals.deal === "9.5s", JSON.stringify(fuseVals));
     await mp.screenshot({ path: SHOTS + "v14b_mob_fuse.png" });
 
     // Switch Seat Spread to Extra Wide and verify live coordinate shift
@@ -510,7 +510,7 @@ try {
       tossesOn: document.querySelector('[data-testid="fuse-chip-tosses"]')?.checked,
       bot: document.querySelector('[data-testid="val-bot-pace"]')?.textContent,
     }));
-    check("v1.4b 1-tap Reset Fuse Board restores all defaults cleanly", afterReset.spread === "roomy" && afterReset.tossesOn === true && afterReset.bot === "2.6s", JSON.stringify(afterReset));
+    check("v1.4b 1-tap Reset Fuse Board restores all defaults cleanly", afterReset.spread === "roomy" && afterReset.tossesOn === true && afterReset.bot === "3.4s", JSON.stringify(afterReset));
     check("v1.4b 390x844 mobile: zero console/page errors", mErr.length === 0, mErr.join(" ; "));
     await mCtx.close();
 
@@ -617,7 +617,7 @@ try {
     await dp15.screenshot({ path: SHOTS + "v15_desk_pub_blind.png" });
     // Bet/advance streets while blind: cards must stay face-down until showdown or Look
     let heroActs = 0, badFlip = 0, samples = 0; const boardsSeen = new Set();
-    const statusTxt = async () => (await dp15.locator('.status').count()) ? await dp15.locator('.status').first().innerText() : "";
+    const statusTxt = async () => (await dp15.locator('.status').first().innerText({ timeout: 1500 }).catch(() => ""));
     for (let k = 0; k < 40; k++) {
       if ((await heroBlind(dp15)) !== "1") break;
       boardsSeen.add(await dp15.locator(".card.community, .board .card").count().catch(() => 0));

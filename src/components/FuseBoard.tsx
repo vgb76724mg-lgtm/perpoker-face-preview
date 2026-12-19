@@ -128,6 +128,10 @@ export function FuseBoardPanel({
           <span>💡 Poker Coach Hints</span>
         </label>
         <label className="fuse-sw">
+          <input type="checkbox" checked={cfg.blindKitOn !== false} data-testid="fuse-blind-kit" onChange={(e) => fuseBoard.set({ blindKitOn: e.target.checked })} />
+          <span>🕶️🦯 Blind Shades &amp; Cane</span>
+        </label>
+        <label className="fuse-sw">
           <input type="checkbox" checked={cfg.saloonSfxOn} data-testid="fuse-saloon-sfx" onChange={(e) => setSaloonSfx(e.target.checked)} />
           <span>🎹 Saloon Stingers &amp; Coins</span>
         </label>

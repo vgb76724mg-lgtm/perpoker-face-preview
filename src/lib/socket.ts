@@ -43,8 +43,8 @@ export function usePoker(hello: Hello | null) {
     if (!next) return;
     const id = banterId++;
     setBanter((x) => [...x.filter((y) => y.botKey !== next.b.botKey || !!y.avatar !== !!next.b.avatar), { ...next.b, id }].slice(-2));
-    busyUntil.current = now + 3900;
-    setTimeout(() => setBanter((x) => x.filter((y) => y.id !== id)), 3400);
+    busyUntil.current = now + 5000; // v1.8b speech bubbles hold longer (was 3900)
+    setTimeout(() => setBanter((x) => x.filter((y) => y.id !== id)), 4500);
     pumpTimer.current = window.setTimeout(pump, 3920);
   }, []);
   const addBubble = useCallback((b: Omit<Banter, "id">) => {

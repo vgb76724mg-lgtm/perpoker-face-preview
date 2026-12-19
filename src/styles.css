@@ -444,3 +444,17 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
   .play-main .float-bubble{max-width:146px;font-size:11px;padding:5px 8px;text-align:left}
 }
 .blind-pill + .action-badge{margin-top:7px}
+
+/* ===== v1.8b: gentler, slightly slower pill & speech-bubble motion (glide/fade instead of spring pop) ===== */
+.action-badge{animation:pillGlide .58s cubic-bezier(.22,.8,.3,1)}
+.action-badge.allin{animation:pillGlide .58s cubic-bezier(.22,.8,.3,1), allinGlow 1s .58s infinite alternate}
+@keyframes pillGlide{0%{transform:translateY(6px) scale(.86);opacity:0}100%{transform:none;opacity:1}}
+.bubble{animation:bubbleGlide .5s cubic-bezier(.22,.8,.3,1)}
+.float-bubble{animation:floatGlide .5s cubic-bezier(.22,.8,.3,1)}
+@keyframes bubbleGlide{0%{transform:translateX(-50%) translateY(7px) scale(.94);opacity:0}100%{transform:translateX(-50%);opacity:1}}
+@keyframes floatGlide{0%{transform:translateY(-8px) scale(.96);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.action-badge,.action-badge.allin,.bubble,.float-bubble{animation:none}}
+
+/* v1.8c: PLAYING BLIND face-down cards sit pushed slightly toward the centre of the felt; glide back on Look / showdown */
+.seat-cards{transition:transform .45s cubic-bezier(.22,.8,.3,1)}
+.seat-cards.blind-pushed{z-index:1}

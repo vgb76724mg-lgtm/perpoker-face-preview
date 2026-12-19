@@ -6,9 +6,9 @@ import { detectBets, detectSweeps, betLabel, type BetKind } from "../lib/betFx";
 import { BOT_STYLE, HUMAN_COLORS } from "../lib/bots";
 import { sfx } from "../audio/sfx";
 
-const FLIGHT_MS = 520;
-const END_SWEEP_MS = 400;
-const SWEEP_MS = 750;   // street bets sliding into the pot
+const FLIGHT_MS = 650;   // v1.8b ~25% smoother flight (was 520)
+const END_SWEEP_MS = 500;
+const SWEEP_MS = 940;   // street bets sliding into the pot
 const MAX_LIVE = 8;
 
 interface Toss { id: number; seat: number; name: string; color: string; amount: number; kind: BetKind | "sweep"; label: string; delay: number; holdMs: number; fromBet?: boolean }

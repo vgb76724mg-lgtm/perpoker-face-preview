@@ -8,7 +8,7 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 // v1.4 Game Speed dial. Relaxed is the new default (Gavin: "slightly slowing down the pace") so every bid can be watched flying into the pot.
 export type GameSpeed = "relaxed" | "normal" | "fast";
 export const SPEEDS: Record<GameSpeed, { bot: number; street: number; deal: number }> = {
-  relaxed: { bot: 2600, street: 1800, deal: 7500 },
+  relaxed: { bot: 3400, street: 2350, deal: 9500 }, // v1.8b ~30% chiller (was 2600/1800/7500)
   normal: { bot: 1500, street: 1100, deal: 5000 },
   fast: { bot: 550, street: 0, deal: 3000 },
 };

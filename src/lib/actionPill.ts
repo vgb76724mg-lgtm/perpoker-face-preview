@@ -22,7 +22,10 @@ export function actionPill(lastAction: string | null | undefined): ActionPill | 
 }
 
 /** Seats wearing the blinds "sunglasses + white cane" kit: SB/BB while the hand is being played. */
-export function blindKitSeats(s: { phase: string; sbSeat: number; bbSeat: number }): number[] {
+export function blindKitSeats(s: { phase: string; sbSeat: number; bbSeat: number; seats?: ({ isBlind?: boolean; folded?: boolean; inHand?: boolean } | null)[] }): number[] {
   if (s.phase === "waiting" || s.phase === "showdown") return [];
-  return [...new Set([s.sbSeat, s.bbSeat])].filter((i) => i >= 0);
+  const out = new Set<number>([s.sbSeat, s.bbSeat].filter((i) => i >= 0));
+  // v1.8c: seats PLAYING BLIND (face-down blind hand) wear the kit too — cleared the instant they look, fold, or the hand ends.
+  (s.seats || []).forEach((p, i) => { if (p && p.isBlind && !p.folded && p.inHand !== false) out.add(i); });
+  return [...out];
 }

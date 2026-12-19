@@ -218,7 +218,7 @@ for (let i = 0; i < 4; i++) fuzz(500, false, "RANDOM FUZZ #" + (i + 1));
 // ---------- 12. v1.4b: slower default Relaxed pace + Normal/Fast presets ----------
 {
   const { SPEEDS } = await import("../rooms.js");
-  check("v1.4b Relaxed default timings: bot ~2.6s (2.3-2.9s), street 1.8s, deal 7.5s", SPEEDS.relaxed.bot === 2600 && SPEEDS.relaxed.street === 1800 && SPEEDS.relaxed.deal === 7500, JSON.stringify(SPEEDS.relaxed));
+  check("v1.4b Relaxed default timings: bot ~2.6s (2.3-2.9s), street 1.8s, deal 7.5s", SPEEDS.relaxed.bot === 3400 && SPEEDS.relaxed.street === 2350 && SPEEDS.relaxed.deal === 9500, JSON.stringify(SPEEDS.relaxed));
   check("v1.4b Normal timings: bot 1.5s, street 1.1s, deal 5.0s", SPEEDS.normal.bot === 1500 && SPEEDS.normal.street === 1100 && SPEEDS.normal.deal === 5000, JSON.stringify(SPEEDS.normal));
   check("v1.4b Fast timings: bot 0.55s, street 0ms, deal 3.0s", SPEEDS.fast.bot === 550 && SPEEDS.fast.street === 0 && SPEEDS.fast.deal === 3000, JSON.stringify(SPEEDS.fast));
 }
@@ -510,6 +510,37 @@ function tdaExample1() {
   guard = 0;
   while (t.phase !== "showdown" && t.phase !== "waiting" && guard++ < 60) { if (t.streetHeld) { t.releaseStreet(); continue; } const L = t.legal(t.toAct); if (t.toAct < 0 || !L) break; t.act(t.toAct, L.canCheck ? "check" : "call"); }
   check("v1.8 blind kit hidden at showdown", blindKitSeats(t).length === 0, t.phase);
+}
+
+
+// ---------- v1.8c blind indicators on/off ----------
+{
+  const { blindKitSeats } = await import("../../src/lib/actionPill.js");
+  const base = { phase: "preflop", sbSeat: 1, bbSeat: 2 };
+  const seats = [{ isBlind: false, folded: false, inHand: true }, { isBlind: false, folded: false, inHand: true }, { isBlind: false, folded: false, inHand: true }, { isBlind: true, folded: false, inHand: true }, { isBlind: true, folded: true, inHand: true }];
+  let k = blindKitSeats({ ...base, seats });
+  check("v1.8c kit ON for SB, BB and a PLAYING BLIND seat (not a folded blind player)", k.includes(1) && k.includes(2) && k.includes(3) && !k.includes(4) && !k.includes(0), JSON.stringify(k));
+  seats[3].isBlind = false; // tapped Look at Cards
+  k = blindKitSeats({ ...base, seats });
+  check("v1.8c kit OFF for the Playing Blind seat the instant they Look at Cards", !k.includes(3) && k.includes(1) && k.includes(2), JSON.stringify(k));
+  check("v1.8c kit OFF for everyone at showdown", blindKitSeats({ ...base, phase: "showdown", seats }).length === 0);
+  check("v1.8c kit OFF between hands (waiting)", blindKitSeats({ ...base, phase: "waiting", seats }).length === 0);
+  const t = makeTable([1000, 1000, 1000]);
+  t.startHand();
+  const hero = 0;
+  t.setBlindPref(hero, true);
+  // finish hand then deal next hand blind
+  let g = 0;
+  while (t.phase !== "showdown" && g++ < 80) { if (t.streetHeld) { t.releaseStreet(); continue; } if (t.toAct < 0) break; const L = t.legal(t.toAct); t.act(t.toAct, L.canCheck ? "check" : "call"); }
+  t.startHand();
+  const hp = t.seats[hero]!;
+  check("v1.8c next hand dealt blind: hero PLAYING BLIND on", hp.isBlind === true, JSON.stringify({ isBlind: hp.isBlind }));
+  check("v1.8c next hand dealt blind: hero in kit", blindKitSeats(t).includes(hero), JSON.stringify(blindKitSeats(t)));
+  t.peekCards(hero);
+  check("v1.8c peek clears PLAYING BLIND", hp.isBlind === false);
+  check("v1.8c peek removes hero from kit unless hero is SB/BB", blindKitSeats(t).includes(hero) === (t.sbSeat === hero || t.bbSeat === hero));
+  const v = t.view(hp.id) as any;
+  check("v1.8c view: no stale PLAYING BLIND flag after peek", v.seats[hero].isBlind === false);
 }
 
 console.log("\n==== " + pass + " passed, " + fail + " failed ====");

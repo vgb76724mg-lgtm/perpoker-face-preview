@@ -4,7 +4,7 @@ export type SpeedPreset = "relaxed" | "normal" | "fast";
 export type TableTheme = "pub" | "club";
 
 export const PRESET_DEFAULTS: Record<SpeedPreset, { botMs: number; streetMs: number; dealMs: number; tossHoldMs: number }> = {
-  relaxed: { botMs: 2600, streetMs: 1800, dealMs: 7500, tossHoldMs: 1700 },
+  relaxed: { botMs: 3400, streetMs: 2350, dealMs: 9500, tossHoldMs: 2100 },
   normal:  { botMs: 1500, streetMs: 1100, dealMs: 5000, tossHoldMs: 1300 },
   fast:    { botMs: 550,  streetMs: 0,    dealMs: 3000, tossHoldMs: 900  },
 };
@@ -20,19 +20,21 @@ export interface FuseConfig {
   bidTickerOn: boolean;
   coachOn: boolean;
   saloonSfxOn: boolean;
+  blindKitOn: boolean;          // v1.8c sunglasses + white cane on blind seats (default ON)
 }
 
 export const DEFAULT_FUSE: FuseConfig = {
   theme: "pub",
   seatSpread: "roomy",
   botPaceMs: null,
-  tossHoldMs: 1700,
+  tossHoldMs: 2100,
   streetSweepMs: null,
   nextHandMs: null,
   chipTossesOn: true,
   bidTickerOn: true,
   coachOn: true,
   saloonSfxOn: true,
+  blindKitOn: true,
 };
 
 const KEY = "pf_fuse_board_v1";
@@ -47,13 +49,14 @@ function load(): FuseConfig {
       theme: p.theme === "club" ? "club" : "pub",
       seatSpread: p.seatSpread === "compact" || p.seatSpread === "roomy" || p.seatSpread === "wide" ? p.seatSpread : "roomy",
       botPaceMs: typeof p.botPaceMs === "number" ? Math.max(500, Math.min(4000, p.botPaceMs)) : null,
-      tossHoldMs: typeof p.tossHoldMs === "number" ? Math.max(800, Math.min(3000, p.tossHoldMs)) : 1700,
+      tossHoldMs: typeof p.tossHoldMs === "number" ? Math.max(800, Math.min(3000, p.tossHoldMs)) : 2100,
       streetSweepMs: typeof p.streetSweepMs === "number" ? Math.max(500, Math.min(3000, p.streetSweepMs)) : null,
       nextHandMs: typeof p.nextHandMs === "number" ? Math.max(3000, Math.min(10000, p.nextHandMs)) : null,
       chipTossesOn: typeof p.chipTossesOn === "boolean" ? p.chipTossesOn : true,
       bidTickerOn: typeof p.bidTickerOn === "boolean" ? p.bidTickerOn : true,
       coachOn: typeof p.coachOn === "boolean" ? p.coachOn : true,
       saloonSfxOn: typeof p.saloonSfxOn === "boolean" ? p.saloonSfxOn : true,
+      blindKitOn: typeof p.blindKitOn === "boolean" ? p.blindKitOn : true,
     };
   } catch {
     return { ...DEFAULT_FUSE };
