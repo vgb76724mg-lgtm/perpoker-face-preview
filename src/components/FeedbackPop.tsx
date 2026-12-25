@@ -36,12 +36,13 @@ export function FeedbackPop() {
   const [note, setNote] = useState("");
   const [thanks, setThanks] = useState(false);
   const [typing, setTyping] = useState(false);
+  const [interacted, setInteracted] = useState(false);
   useEffect(() => {
     const on = () => {
       if (isOpen || !cooledDown()) return; // OLL-357: never re-open while showing or during the 24h/72h cooldown
       isOpen = true;
       ls.set(K_DISMISS, String(Date.now())); // OLL-357: 24h cooldown starts the moment it shows
-      setSel(null); setNote(""); setThanks(false); setTyping(false); setOpen(true);
+      setSel(null); setNote(""); setThanks(false); setTyping(false); setInteracted(false); setOpen(true);
     };
     window.addEventListener(EVT, on);
     return () => window.removeEventListener(EVT, on);
@@ -51,6 +52,11 @@ export function FeedbackPop() {
     const t = setTimeout(() => { isOpen = false; setOpen(false); }, 1200);
     return () => clearTimeout(t);
   }, [thanks]);
+  useEffect(() => {
+    if (!open || thanks || interacted) return;
+    const t = setTimeout(() => { isOpen = false; setOpen(false); }, 12000);
+    return () => clearTimeout(t);
+  }, [open, thanks, interacted]);
   if (!open) return null;
   const close = () => { ls.set(K_DISMISS, String(Date.now())); isOpen = false; setOpen(false); };
   const submit = () => {
@@ -76,13 +82,13 @@ export function FeedbackPop() {
           <div className="fb-nudge">Tap a face — takes 2 secs &amp; helps us polish it!</div>
           <div className="fb-row">
             {MOODS.map(([m, e, l]) => (
-              <button key={m} type="button" className={"fb-mood" + (sel === m ? " sel" : "")} data-mood={m} aria-pressed={sel === m} onClick={() => setSel(m)}>
+              <button key={m} type="button" className={"fb-mood" + (sel === m ? " sel" : "")} data-mood={m} aria-pressed={sel === m} onClick={() => { setSel(m); setInteracted(true); }}>
                 <span className="e">{e}</span><span>{l}</span>
               </button>
             ))}
           </div>
           <div className="fb-note-row">
-            <input className="fb-note" type="text" maxLength={180} enterKeyHint="send" placeholder="Quick note? (optional)" aria-label="Quick note (optional)" value={note} onChange={(e) => setNote(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (sel || note.trim()) submit(); } }} />
+            <input className="fb-note" type="text" maxLength={180} enterKeyHint="send" placeholder="Quick note? (optional)" aria-label="Quick note (optional)" value={note} onChange={(e) => { setNote(e.target.value); setInteracted(true); }} onFocus={() => { setTyping(true); setInteracted(true); }} onBlur={() => setTyping(false)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (sel || note.trim()) submit(); } }} />
             <button type="button" className="fb-send" disabled={!sel && !note.trim()} onClick={submit}>Send</button>
           </div>
         </>

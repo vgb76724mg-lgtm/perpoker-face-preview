@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import type { Legal } from "../lib/types";
 import { sfx } from "../audio/sfx";
 
-export function ActionBar({ legal, send, big = false }: { legal: Legal; send: (m: Record<string, unknown>) => void; big?: boolean }) {
+export function ActionBar({ legal, send, big = false, onRaiseOpenChange }: { legal: Legal; send: (m: Record<string, unknown>) => void; big?: boolean; onRaiseOpenChange?: (open: boolean) => void }) {
   const [amt, setAmt] = useState(legal.minRaiseTo);
   const [open, setOpen] = useState(false);
   useEffect(() => { setAmt(legal.minRaiseTo); }, [legal.minRaiseTo, legal.maxRaiseTo]);
+  useEffect(() => { onRaiseOpenChange?.(legal.canRaise && open); return () => onRaiseOpenChange?.(false); }, [open, legal.canRaise, onRaiseOpenChange]);
   const act = (action: string, amount?: number) => { sfx.unlock(); send({ t: "action", action, amount }); setOpen(false); };
   const clamp = (n: number) => Math.max(legal.minRaiseTo, Math.min(legal.maxRaiseTo, Math.round(n)));
   const potAfterCall = legal.pot + legal.toCall;

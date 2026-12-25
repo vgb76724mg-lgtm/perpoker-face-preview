@@ -176,6 +176,7 @@ export function AudioControls() {
   );
 }
 
+import { AdditionsToggles } from "../additions/AdditionsToggles";
 export function SettingsDrawer({ onClose, extra }: { onClose: () => void; extra?: ReactNode }) {
   const v = useVoice(); const four = useFourColour(); const h = useHearth(); const a = useAudio();
   return (
@@ -188,6 +189,7 @@ export function SettingsDrawer({ onClose, extra }: { onClose: () => void; extra?
         <label className="row"><input type="checkbox" checked={a.sfxOn} onChange={(e) => { sfx.unlock(); sfx.set({ sfxOn: e.target.checked }); }} data-testid="set-sfx" /> 🔊 Sound effects</label>
         <label className="row"><input type="checkbox" checked={a.musicOn} onChange={(e) => { sfx.unlock(); sfx.set({ musicOn: e.target.checked }); }} data-testid="set-music" /> 🎵 Saloon piano / lounge loop</label>
         <label className="row"><input type="checkbox" checked={h.hearthOn} onChange={(e) => hearth.set({ hearthOn: e.target.checked })} data-testid="set-hearth" /> 🔥 Cosy Pub Hearth ambience (fire crackle)</label>
+        <AdditionsToggles />
         <label className="row dial">🔥 Hearth volume: <b>{Math.round(h.hearthVol * 100)}%</b><input type="range" min={0} max={1} step={0.05} value={h.hearthVol} onChange={(e) => hearth.set({ hearthVol: Number(e.target.value) })} aria-label="Hearth volume" data-testid="set-hearth-vol" /></label>
         <label className="row"><input type="checkbox" checked={aoa.fairOn} onChange={(e) => { aoa.unlock(); aoa.setFairground({ fairOn: e.target.checked }); }} data-testid="set-fairground" /> 🎡 Subtle seaside fairground ambience</label>
         <label className="row dial">🎡 Fairground volume: <b>{Math.round(aoa.fairVol * 100)}%</b><input type="range" min={0} max={1} step={0.05} value={aoa.fairVol} onChange={(e) => aoa.setFairground({ fairVol: Number(e.target.value) })} aria-label="Fairground volume" data-testid="set-fairground-vol" /></label>

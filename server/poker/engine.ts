@@ -336,6 +336,19 @@ export class PokerTable {
     return true;
   }
 
+  /** Additions 24 Dec 2026: "Bum Deal" — refund every committed chip from the current hand and reset to waiting (no payouts). */
+  voidHand(): boolean {
+    if (!this.inProgress() && !this.streetHeld) return false;
+    for (const p of this.players()) {
+      p.stack += p.committed;
+      Object.assign(p, { bet: 0, committed: 0, hole: [], folded: false, allIn: false, hasActed: false, inHand: false, lastAction: null, isBlind: false });
+    }
+    this.board = []; this.deck = []; this.currentBet = 0; this.toAct = -1;
+    this.streetHeld = false; this.heldFinish = false; this.phase = "waiting"; this.lastSummary = null; this.handEvents = [];
+    if (this.handNo > 0) this.handNo--; // the spoiled hand doesn't count
+    return true;
+  }
+
   rebuy(seat: number): boolean {
     const p = this.seats[seat];
     if (!p || p.stack > 0 || (this.inProgress() && p.inHand)) return false;

@@ -4,6 +4,7 @@ import { sfx } from "../audio/sfx";
 import { aoa } from "../audio/aoa";
 import { voiceSlots } from "../audio/voiceSlots";
 import { voiceSprinkle } from "../audio/voiceSprinkle";
+import { parodyVoices } from "../additions/parodyVoices";
 
 export function playerId(): string {
   try {
@@ -15,7 +16,7 @@ export function playerId(): string {
 export function savedName(): string { try { return localStorage.getItem("pf_name") || ""; } catch { return ""; } }
 export function saveName(n: string) { try { localStorage.setItem("pf_name", n); } catch { /* ignore */ } }
 
-export type Hello = { mode: "solo" | "create" | "join" | "tv" | "hand"; room?: string; name?: string; bots?: number };
+export type Hello = { mode: "solo" | "create" | "join" | "tv" | "hand"; room?: string; name?: string; bots?: number; pubBots?: number };
 
 let banterId = 1;
 export function usePoker(hello: Hello | null) {
@@ -46,9 +47,9 @@ export function usePoker(hello: Hello | null) {
     if (!next) return;
     const id = banterId++;
     setBanter((x) => [...x.filter((y) => y.botKey !== next.b.botKey || !!y.avatar !== !!next.b.avatar), { ...next.b, id }].slice(-2));
-    busyUntil.current = now + 5000; // v1.8b speech bubbles hold longer (was 3900)
-    setTimeout(() => setBanter((x) => x.filter((y) => y.id !== id)), 4500);
-    pumpTimer.current = window.setTimeout(pump, 3920);
+    busyUntil.current = now + (next.b.holdMs ? next.b.holdMs + 600 : 5000); // v1.8b speech bubbles hold longer (was 3900)
+    setTimeout(() => setBanter((x) => x.filter((y) => y.id !== id)), next.b.holdMs ? next.b.holdMs + 200 : 4500);
+    pumpTimer.current = window.setTimeout(pump, next.b.holdMs ? next.b.holdMs + 500 : 3920);
   }, []);
   const addBubble = useCallback((b: Omit<Banter, "id">) => {
     queue.current.push({ b, at: Date.now() });
@@ -84,11 +85,12 @@ export function usePoker(hello: Hello | null) {
           setRoom(m.room);
           try { voiceSlots.newHand(m.state.handNo); } catch (e) { console.warn("voice slot skipped", e); }
           try { diffSounds(before, m.state); } catch (e) { console.warn("sound cue skipped", e); }
+          try { parodyVoices.onState(m.state); } catch { /* additions layer never breaks the table */ }
         }
         else if (m.t === "chat") { setChat((c) => [...c.slice(-40), m]); if (m.emote) sfx.pop(); }
         else if (m.t === "emojiSeat") { setEmojis((e) => ({ ...e, [m.seat]: m.items })); const ids = (m.items as EmojiPop[]).map((x) => x.id); setTimeout(() => setEmojis((e) => ({ ...e, [m.seat]: (e[m.seat] || []).filter((x) => !ids.includes(x.id) || Date.now() - x.at < 3900) })), 4050); }
         else if (m.t === "emojiClear") { setEmojis({}); }
-        else if (m.t === "banter") { addBubble({ botKey: m.botKey, name: m.name, avatar: m.avatar, text: m.text, kind: m.kind }); }
+        else if (m.t === "banter") { addBubble({ botKey: m.botKey, name: m.name, avatar: m.avatar, text: m.text, kind: m.kind, holdMs: m.holdMs }); }
         else if (m.t === "fx") {
           const line = voiceSlots.trigger(m.kind, m.botKey || "human", m.name);
           if (line) addBubble({ botKey: m.botKey || "human", name: m.name, avatar: "", text: line, kind: m.kind });

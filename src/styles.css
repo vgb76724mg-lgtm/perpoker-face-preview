@@ -583,12 +583,14 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
   .play .play-foot .action-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
   .play .play-foot .act{padding:12px 2px;font-size:16px;white-space:nowrap}
   .play .play-foot:has(.hero-fan) .coach-tip,.play .play-foot:has(.hero-fan) .hint-mini{margin-left:140px;text-align:center}
+  .play .play-foot:has(.hero-fan) .status-row{padding-left:134px;justify-content:flex-start;gap:6px}
 }
 /* Keep the emoji button clear of Fold/Call/Raise/All-in now that your cards sit under the pills. */
 @media (max-width:520px) and (orientation:portrait){ .play .emoji-fab-wrap{bottom:236px} }
 
 .seat.seat-right .seat-body{flex-direction:row-reverse;text-align:right;padding:4px 4px 4px 10px}
 @media (max-width:520px) and (orientation:portrait){ .play .emoji-fab-wrap{bottom:192px;right:8px} }
+.play.raise-open .emoji-fab-wrap,.play:has(.raise-panel) .emoji-fab-wrap{display:none}
 /* OLL-344: smaller, sleeker FREE PLAY-MONEY pill in the play/hand header (lobby & TV unchanged). */
 .topbar .free-badge.compact,.hand .free-badge.compact,.hand-head .free-badge.compact{font-size:8px;padding:1px 6px;border-width:1px;letter-spacing:.2px;opacity:.85}
 /* OLL-344: smaller phones (375x667 class) — slimmer outer padding and table rail so the felt spreads closer to the screen edges. */
@@ -631,25 +633,70 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 
 
 /* OLL-354: spaced-out emoji feedback pop-up (Bingo OLL-349 pattern) */
-.fb-pop{position:fixed;left:50%;bottom:calc(190px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:calc(100vw - 20px);max-width:350px;z-index:2147483000;background:linear-gradient(180deg,#10281b,#0a1a12);color:#fff8e1;border:2px solid #e3b93c;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.55);padding:10px 12px 12px;font:600 14px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box;animation:fbIn .25s ease-out}
+.fb-pop{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top,0px));bottom:auto;transform:translateX(-50%);width:calc(100vw - 16px);max-width:356px;z-index:2147483000;background:linear-gradient(180deg,rgba(16,40,27,.97),rgba(10,26,18,.97));color:#fff8e1;border:1.5px solid #e3b93c;border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.6);padding:7px 10px 8px;font:600 13px/1.25 system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box;animation:fbIn .22s ease-out}
 .fb-pop *{box-sizing:border-box}
-.fb-pop.typing,.fb-pop:focus-within{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto}
-@keyframes fbIn{from{opacity:0;transform:translateX(-50%) translateY(12px)}to{opacity:1;transform:translateX(-50%)}}
-.fb-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.fb-title{font:800 16px/1.2 Georgia,'Times New Roman',serif;color:#ffd95a}
-.fb-x{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid #e3b93c;background:transparent;color:#ffd95a;font-size:18px;line-height:1;cursor:pointer;padding:0}
-.fb-nudge{font-size:12.5px;color:#ffeec2;margin:3px 0 8px}
-.fb-row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-.fb-mood{min-height:54px;border-radius:12px;border:2px solid #2f5a40;background:#163a26;color:#fff8e1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:3px 0;font:700 11px system-ui,sans-serif}
-.fb-mood .e{font-size:24px;line-height:1.1}
+.fb-pop.typing,.fb-pop:focus-within{top:calc(6px + env(safe-area-inset-top,0px));bottom:auto}
+@keyframes fbIn{from{opacity:0;transform:translateX(-50%) translateY(-10px)}to{opacity:1;transform:translateX(-50%)}}
+.fb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.fb-title{font:800 14px/1.2 Georgia,'Times New Roman',serif;color:#ffd95a}
+.fb-x{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1px solid #e3b93c;background:transparent;color:#ffd95a;font-size:15px;line-height:1;cursor:pointer;padding:0}
+.fb-nudge{display:none}
+.fb-row{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.fb-mood{min-height:38px;border-radius:10px;border:1.5px solid #2f5a40;background:#163a26;color:#fff8e1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:2px 0;font:700 10px system-ui,sans-serif}
+.fb-mood .e{font-size:19px;line-height:1.05}
 .fb-mood.sel{border-color:#ffd95a;background:#2a5a3c;box-shadow:0 0 0 2px rgba(255,217,90,.35)}
-.fb-note-row{display:flex;gap:6px;margin-top:8px}
-.fb-note{flex:1 1 auto;min-width:0;height:38px;border-radius:10px;border:1px solid #2f5a40;background:#fffaf0;color:#1a1a1a;padding:0 9px;font:500 16px system-ui,sans-serif;-webkit-user-select:text;user-select:text;touch-action:manipulation}
-.fb-send{flex:0 0 auto;height:38px;padding:0 14px;border-radius:10px;border:2px solid #e3b93c;background:#e3b93c;color:#2a1a05;font:800 14px system-ui,sans-serif;cursor:pointer}
+.fb-note-row{display:flex;gap:5px;margin-top:5px}
+.fb-note{flex:1 1 auto;min-width:0;height:32px;border-radius:8px;border:1px solid #2f5a40;background:#fffaf0;color:#1a1a1a;padding:0 8px;font:500 16px system-ui,sans-serif;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+.fb-send{flex:0 0 auto;height:32px;padding:0 11px;border-radius:8px;border:1.5px solid #e3b93c;background:#e3b93c;color:#2a1a05;font:800 13px system-ui,sans-serif;cursor:pointer}
 .fb-send:disabled{opacity:.45;cursor:default}
-.fb-thanks{text-align:center;font:800 17px/1.3 Georgia,serif;color:#ffd95a;padding:14px 4px}
+.fb-thanks{text-align:center;font:800 15px/1.3 Georgia,serif;color:#ffd95a;padding:8px 4px}
 
 /* OLL-354: compact 🙈 BLIND seat badges stay inside the screen on 375px portrait phones */
 @media (max-width:600px){
   .blind-pill,.seat .blind-pill{font-size:9px;padding:1px 5px;margin-top:3px;letter-spacing:.2px}
 }
+
+/* Fold tuck (24 Dec 2026): on phone portrait, the grey FOLD pill draws IN FRONT of your hole cards,
+   so the bottoms of the cards look tucked behind it and FOLD stays readable. Cards and pill stay put. */
+@media (max-width:520px) and (orientation:portrait){
+  .play .play-foot .action-row .act.fold{position:relative;z-index:7}
+}
+
+/* 1-tap Pub Table House Bots (JS47) */
+.pub-bot-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:6px 8px;z-index:20}
+.play > .pub-bot-bar{position:relative}
+.pub-bot-bar .pub-fill{background:linear-gradient(#ffd54f,#ffb300);color:#2b1a10;border:2px solid #7a5200;font-weight:800}
+.pub-bot-bar .pub-fill:disabled,.pub-bot-bar .preset:disabled{opacity:.45}
+.pub-bot-bar .preset{min-height:36px;padding:6px 10px;font-weight:700}
+.pub-count{font-size:12px;font-weight:700;color:#ffe082}
+.pub-bot-bar.compact{padding:4px}
+.pub-owner{margin-top:10px;padding-top:8px;border-top:1px solid #ffffff33}
+.pub-owner .pin-in{width:80px;font-size:16px;padding:6px;border-radius:8px}
+.avatar.pub-avatar{padding:0;border:3px solid #ffd54f;box-shadow:0 0 0 2px #5d3a00,0 3px 8px #000a}
+.avatar.pub-avatar svg{display:block;width:100%;height:100%}
+.lobby .pub-fill{margin-top:8px;width:100%}
+/* Pub bots: top-seat banter drops below the plate so the header never clips it; phone names fit "Dodgy Dave" */
+.bubble.bubble-below{bottom:auto;top:calc(100% + 8px)}
+.bubble.bubble-below:after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#fff}
+@media (max-width:600px){ .seat-name{max-width:92px} }
+/* Pub bots on the TV: keep the edge side seats fully on screen (tv-main clips overflow) */
+@media (min-width: 761px) {
+  .felt-wrap.big .seat.side-l { margin-left: 92px; }
+  .felt-wrap.big .seat.side-r { margin-left: -92px; }
+}
+/* Pub banter on phones: side-seat bubbles sit above their own plate, hugging the screen edge, never over the top seat */
+@media (max-width: 600px) {
+  .seat.side-l .bubble, .seat.side-r .bubble { max-width: 118px; font-size: 11px; }
+  .seat.side-l .bubble { left: 0; transform: none; }
+  .seat.side-l .bubble:after { left: 28px; }
+  .seat.side-r .bubble { left: auto; right: 0; transform: none; }
+  .seat.side-r .bubble:after { left: auto; right: 21px; transform: none; }
+}
+/* Banter bubbles anchor over the name plate (not the hole cards) and stay solid even when that bot has folded */
+.seat .bubble{z-index:8}
+.seat.side-l .bubble{left:22%;}
+.seat.side-r .bubble{left:78%;}
+@media (max-width:600px){ .seat.side-l .bubble{left:0} .seat.side-r .bubble{left:auto;right:0} }
+/* Top seat: banter sits beside the name plate, clear of its hole cards and the header */
+.seat.side-t .bubble.bubble-below{top:50%;bottom:auto;left:calc(100% + 8px);transform:translateY(-50%)}
+.seat.side-t .bubble.bubble-below:after{top:50%;bottom:auto;left:auto;right:100%;transform:translateY(-50%);border:7px solid transparent;border-right-color:#fff}

@@ -16,6 +16,11 @@ import { useFuseBoard } from "../components/FuseBoard";
 import { showdownFx, winnerCallouts } from "../lib/showdownFx";
 import { fuseBoard } from "../lib/fuseBoard";
 import { getCoachTip } from "../lib/coach";
+import { AfkLayer, type AfkRoom } from "../additions/AfkLayer";
+import { HandSoloEscape } from "../additions/EscapeButtons";
+import { PubBotBar } from "../components/PubBots";
+import { SeatChipStack } from "../additions/chipStacks";
+import "../additions/grownup.css";
 
 export default function HandApp() {
   useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
@@ -26,6 +31,7 @@ export default function HandApp() {
   const [prof, setProf] = useState<Profile>(loadProfile()); const [editProf, setEditProf] = useState(false);
   if (!hello) return (
     <div className="hand-join" data-testid="hand-join">
+      <HandSoloEscape />
       <Logo size={30} /><FreeBadge compact />
       <p>Scan the QR on the TV — or type the 4-letter room code:</p>
       <input className="code-in" placeholder="ABCD" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))} />
@@ -83,8 +89,8 @@ function Hand({ hello }: { hello: Hello }) {
     return () => clearTimeout(t);
   }, [hasCards]);
 
-  if (fatal) return <div className="hand-join"><Logo size={28} /><p className="err">{fatal}</p><a className="big-btn" href="/hand">Try another code</a></div>;
-  if (!state || !room) return <div className="hand-join"><Logo size={28} /><p>Joining table {hello.room}…</p></div>;
+  if (fatal) return <div className="hand-join"><HandSoloEscape /><Logo size={28} /><p className="err">{fatal}</p><a className="big-btn" href="/hand">Try another code</a></div>;
+  if (!state || !room) return <div className="hand-join"><HandSoloEscape /><Logo size={28} /><p>Joining table {hello.room}…</p></div>;
   const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
   const myTurn = !!state.legal;
   const isBlind = !!(me?.isBlind && me.inHand && !me.folded && state.phase !== "showdown");
@@ -115,7 +121,7 @@ function Hand({ hello }: { hello: Hello }) {
   const peel = locked ? 1 : holding ? lift : 0;
   return (
     <div className={"hand theme-" + fuse.theme + (myTurn ? " my-turn" : "")} data-testid="hand-screen" data-theme={fuse.theme}>
-      <div className="hand-head"><Logo size={16} /><span className="code-chip">Room {room.code}</span>{(isBlind || localBlind) && <span className="hand-blind-pill" data-testid="hand-blind-badge">🙈 BLIND</span>}<button className={"ibtn" + (fuse.coachOn ? " on" : " off")} onClick={() => fuseBoard.set({ coachOn: !fuse.coachOn })} title="Toggle Poker Coach Hints" data-testid="btn-coach-toggle">💡</button><CheatSheetButton />{state.youSeat >= 0 && <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}<AudioControls /></div>
+      <div className="hand-head"><HandSoloEscape /><Logo size={16} /><span className="code-chip">Room {room.code}</span>{(isBlind || localBlind) && <span className="hand-blind-pill" data-testid="hand-blind-badge">🙈 BLIND</span>}<button className={"ibtn" + (fuse.coachOn ? " on" : " off")} onClick={() => fuseBoard.set({ coachOn: !fuse.coachOn })} title="Toggle Poker Coach Hints" data-testid="btn-coach-toggle">💡</button><CheatSheetButton />{state.youSeat >= 0 && <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}><ProfileBadge profile={prof} name={me?.name || ""} size={26} /></button>}<AudioControls /></div>
       <FreeBadge compact />
       {room.bidTickerOn !== false && <BidTicker s={state} />}
       <div className="hand-board" data-testid="hand-board">
@@ -156,8 +162,8 @@ function Hand({ hello }: { hello: Hello }) {
       </div>
 
       <div className="hand-info">
-        <span>Stack <b data-testid="my-stack">{me ? me.stack.toLocaleString() : "—"}</b></span>
-        <span className="hint" data-testid="hand-hint">{revealed && state.hint ? state.hint : state.hint ? "Hand hidden" : ""}</span>
+        <span className="hand-stack-chips">{me && !me.busted && <SeatChipStack amount={me.stack} size="md" hero />}</span><span>Stack <b data-testid="my-stack">{me ? me.stack.toLocaleString() : "—"}</b></span>
+        <span className="hint" data-testid="hand-hint">{me?.folded ? "Folded" : revealed && state.hint ? state.hint : state.hint ? "Hand hidden" : ""}</span>
         {me?.bet ? <span>In: <b>{me.bet}</b></span> : null}
       </div>
       {coachTip && <div className={"coach-tip " + coachTip.tone} data-testid="coach-tip"><b>💡 {coachTip.badge}:</b> {coachTip.text}</div>}
@@ -170,6 +176,8 @@ function Hand({ hello }: { hello: Hello }) {
           </div>
         )}
       </div>
+      {state && room && state.phase === "waiting" && (room.freeSeats > 0 || (room.pubBots ?? 0) > 0) && <PubBotBar room={room} send={send} compact where="hand" />}
+      <AfkLayer s={state} room={room as AfkRoom} send={send} where="hand" />
       <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind || isBlind, onToggle: () => { if (localBlind || isBlind) { setGoBlind(false); if (isBlind) send({ t: "peekCards" }); } else setGoBlind(true); } } : null} />
       {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={applyProfile} onClose={() => setEditProf(false)} />}
       {error && <div className="toast">{error}</div>}

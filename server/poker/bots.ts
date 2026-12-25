@@ -1,6 +1,7 @@
 // Perpoker Face — High Rollers AI bots (v1.5 sharper pub-night personalities, original lines).
 import { Card, evaluate, freshDeck, rankOf } from "./evaluator.js";
 import { ActionType, PokerTable } from "./engine.js";
+import { PUB_REGULARS } from "./pubBots.js";
 
 export type BotStyle = "lagBluffer" | "tagComplainer" | "trapper" | "disciplined" | "splashy" | "wildcard";
 export type LineKind = "raise" | "allin" | "fold" | "call" | "check" | "win" | "lose" | "bust" | "blind";
@@ -95,7 +96,8 @@ export const HIGH_ROLLERS: Personality[] = [
       blind: ["Can't read my mind if I don't look!", "Don't even need to look — vibes only!"],
     } },
 ];
-export const PERSONALITY = Object.fromEntries(HIGH_ROLLERS.map((p) => [p.key, p])) as Record<string, Personality>;
+export { PUB_REGULARS };
+export const PERSONALITY = Object.fromEntries([...HIGH_ROLLERS, ...PUB_REGULARS].map((p) => [p.key, p])) as Record<string, Personality>;
 
 export type PreflopTier = "premium" | "strong" | "suitedConnector" | "pocketPair" | "playable" | "weak";
 
@@ -270,7 +272,18 @@ export function decide(table: PokerTable, seat: number, rand: () => number = Mat
     if (hasDraw && !L.canCheck && potOdds <= 0.34) eq += 0.08;
   }
 
-  const adj = eq + pers.loose * 0.45 + (rand() - 0.5) * pers.chaos * 0.3;
+  // Pub Table House Bots: position awareness (late position / button plays a touch looser, early folds more).
+  let posAdj = 0;
+  if (pers.key.startsWith("pub_")) {
+    const n = table.seats.length;
+    const live = table.seats.map((o, i) => (o && o.inHand ? i : -1)).filter((i) => i >= 0);
+    const order: number[] = [];
+    for (let k = 1; k <= n; k++) { const i = (table.dealer + k) % n; if (live.includes(i)) order.push(i); }
+    const idx = order.indexOf(seat);
+    if (idx >= 0 && order.length > 1) posAdj = (idx / (order.length - 1) - 0.5) * 0.12; // -0.06 early .. +0.06 on the button
+    if (preflop && tier === "weak" && posAdj < 0 && !L.canCheck && L.toCall > table.bigBlind && pers.loose < 0.1) return out("fold");
+  }
+  const adj = eq + pers.loose * 0.45 + posAdj + (rand() - 0.5) * pers.chaos * 0.3;
   const fair = 1 / (opps + 1);
   const strength = adj / fair;
   const shortStack = p.stack <= table.bigBlind * 6;

@@ -9,6 +9,7 @@ import type { SeatSpread } from "../lib/fuseBoard";
 import { actionPill, blindKitSeats } from "../lib/actionPill";
 import { BlindKit } from "./BlindKit";
 import { showdownFx, winnerCallouts, winnerPill } from "../lib/showdownFx";
+import { SeatChipStack } from "../additions/chipStacks";
 
 const POS_WIDE: Record<SeatSpread, number[][]> = {
   compact: [[50, 84], [12, 63], [16, 19], [50, 6], [84, 19], [88, 63]],
@@ -143,7 +144,7 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
                 </span>
                 <div className="seat-info">
                   <div className="seat-name">{p.name}{!p.connected && !p.isBot ? " 📴" : ""}</div>
-                  <div className="seat-stack">{p.busted ? "BUSTED" : p.stack.toLocaleString()}</div>
+                  <div className="seat-stack">{!p.busted && <SeatChipStack amount={p.stack} size={big ? "lg" : isHero ? "md" : "sm"} hero={isHero} />}{p.busted ? "BUSTED" : p.stack.toLocaleString()}</div>
                 </div>
                 {s.dealer === i && <div className="puck" title="Dealer"><span className="puck-q" aria-hidden="true">Q</span><span className="puck-d">D</span></div>}
                 {s.phase !== "waiting" && s.phase !== "showdown" && s.sbSeat === i && <div className="blind-tag">SB</div>}
@@ -155,8 +156,9 @@ export function PokerTableView({ s, heroSeat = -1, big = false, banter = [], sho
               {p.handName && s.phase === "showdown" && <div className="hand-name">{p.handName}</div>}
               {winners.has(i) && <div className="winner-pill" data-testid={"winner-pill-" + i}>{winnerPill(fx, i)}</div>}
               </div>
+              {bub && <div className={"bubble" + (k === 3 ? " bubble-below" : "")} data-testid="bubble">{bub.text}</div>}
               {(emojis[i] || []).length > 0 && <div className="emoji-pops" data-testid={"emoji-pops-" + i}>{(emojis[i] || []).map((e) => <span key={e.id} className="emoji-pop" data-testid="emoji-pop">{e.emoji}</span>)}</div>}
-              {bub && <div className="bubble" data-testid="bubble">{bub.text}</div>}
+              
             </div>
             {p.bet > 0 && <div className={"bet" + (s.streetHeld ? " raked" : "") + (k === 3 && tall && !s.streetHeld ? " bet-top" : "")} data-bet-seat={i} style={s.streetHeld ? { left: "var(--rx, 50%)", top: "var(--ry, 34%)" } : { left: bx + "%", top: by + "%" }}><ChipStack amount={p.bet} big={big} /></div>}
           </div>

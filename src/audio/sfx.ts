@@ -214,6 +214,7 @@ class Sfx {
   /** Background music: soft upright Saloon Piano (default) or Late-Night Lounge. */
   startMusic() {
     if (this.musicTimer || !this.unlocked || !this.ac() || !this.musicFilter!) return;
+    if ((window as any).__studioRagtimeOn) return; // additions layer: original studio ragtime replaces the browser piano loop while it is on
     if (this.s.musicStyle === "lounge") {
       const chords = [[220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 349.2], [164.8, 207.7, 246.9, 329.6]];
       const bass = [110, 130.8, 146.8, 164.8, 87.3, 98, 110, 130.8, 98, 123.5, 146.8, 123.5, 82.4, 103.8, 123.5, 103.8];

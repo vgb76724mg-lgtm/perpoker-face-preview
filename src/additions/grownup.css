@@ -1,0 +1,119 @@
+/* Perpoker additions (24 Dec 2026, JS47) — grown-up baize, brass & mahogany polish + chip stacks, shopkeeper,
+   AFK / Bum Deal, escape buttons. Separate layer: delete this file's import to drop the look.
+   Art rule (20 Dec 2026): sleek, moody, grown-up club table, still cheeky with the satire. Card faces untouched. */
+
+/* ---- Grown-up lounge room ---- */
+.play, .tv, .hand { background:
+  radial-gradient(ellipse at 50% -10%, rgba(255, 196, 110, .16), transparent 55%),
+  radial-gradient(ellipse at 50% 40%, #1a2a22 0%, #0d1512 55%, #070a09 100%) !important; }
+.play.theme-pub, .tv.theme-pub, .hand.theme-pub { background:
+  radial-gradient(ellipse at 50% -10%, rgba(255, 190, 100, .18), transparent 55%),
+  radial-gradient(ellipse at 50% 30%, #2a1a10 0%, #160d08 55%, #0a0604 100%) !important; }
+.pub-backdrop { opacity: .55; filter: saturate(.8) brightness(.85); }
+
+/* ---- Mahogany rail with brass inlay ---- */
+.felt {
+  background:
+    radial-gradient(ellipse at 50% 38%, #1f6b45 0%, #135234 48%, #0a3522 78%, #072517 100%) !important;
+  border: 16px solid transparent !important;
+  background-clip: padding-box !important;
+  box-shadow:
+    inset 0 0 60px rgba(0,0,0,.65),
+    inset 0 0 0 2px rgba(212, 175, 95, .55),
+    0 0 0 16px #4a2412,
+    0 0 0 18px #7a4422,
+    0 0 0 20px #2e1509,
+    0 0 0 22px #c9a24e,
+    0 0 0 24px #6e4d1c,
+    0 22px 50px rgba(0,0,0,.8) !important;
+  position: absolute;
+}
+.felt::before { /* mahogany grain on the rail */
+  content: ""; position: absolute; inset: -16px; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: repeating-linear-gradient(100deg, rgba(255,190,120,.06) 0 3px, rgba(0,0,0,.10) 3px 7px, rgba(120,60,25,.05) 7px 12px);
+  -webkit-mask: radial-gradient(ellipse at 50% 50%, transparent 0 calc(100% - 17px), #000 calc(100% - 16px));
+          mask: radial-gradient(ellipse at 50% 50%, transparent 0 calc(100% - 17px), #000 calc(100% - 16px));
+}
+.felt-inner { border-color: rgba(212, 175, 95, .22) !important; box-shadow: inset 0 0 30px rgba(0,0,0,.25); }
+@media (max-width: 600px) {
+  .felt { border-width: 9px !important; box-shadow:
+    inset 0 0 40px rgba(0,0,0,.65), inset 0 0 0 1.5px rgba(212, 175, 95, .55),
+    0 0 0 9px #4a2412, 0 0 0 10.5px #7a4422, 0 0 0 12px #2e1509, 0 0 0 13.5px #c9a24e, 0 0 0 15px #6e4d1c,
+    0 14px 34px rgba(0,0,0,.8) !important; }
+  .felt::before { inset: -9px; }
+}
+
+/* ---- Seat plates: dark leather with brass edge ---- */
+.seat-body { background: linear-gradient(180deg, #1d1712, #0e0b08) !important; border: 1.5px solid #b8923f !important; box-shadow: 0 3px 10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,220,150,.18) !important; }
+.seat.to-act .seat-body { box-shadow: 0 0 0 2px #f1d27a, 0 0 18px rgba(241, 210, 122, .55) !important; }
+.seat-stack { display: flex; align-items: flex-end; gap: 4px; }
+.pot { font-family: Georgia, 'Times New Roman', serif; letter-spacing: .5px; }
+
+/* ---- Seat chip stacks ---- */
+.seat-chips { position: relative; display: inline-flex; align-items: flex-end; gap: 1px; height: 20px; transition: transform .3s; }
+.seat-chip-col { position: relative; display: inline-block; width: 13px; height: 100%; }
+.seat-chip { position: absolute; left: 0; width: 13px; height: 5px; border-radius: 50%; border: 1px dashed; box-shadow: 0 1px 0 rgba(0,0,0,.6); box-sizing: border-box; }
+.seat-chips.sz-md { height: 26px; }
+.seat-chips.sz-md .seat-chip-col, .seat-chips.sz-md .seat-chip { width: 16px; }
+.seat-chips.sz-md .seat-chip { height: 6px; }
+.seat-chips.sz-lg { height: 36px; }
+.seat-chips.sz-lg .seat-chip-col, .seat-chips.sz-lg .seat-chip { width: 22px; }
+.seat-chips.sz-lg .seat-chip { height: 8px; border-width: 1.5px; }
+.seat-chips.ch-up { animation: chipGrow .8s ease-out; }
+.seat-chips.ch-down { animation: chipShrink .8s ease-out; }
+@keyframes chipGrow { 0% { transform: translateY(3px) scale(.85); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
+@keyframes chipShrink { 0% { transform: translateY(-3px) scale(1.1); filter: brightness(.7); } 100% { transform: none; filter: none; } }
+.hand-stack-chips { display: inline-flex; align-items: flex-end; }
+.hand-info { align-items: flex-end; }
+
+/* ---- Shopkeeper / pub landlord ---- */
+.shop-landlord { position: absolute; left: 6px; bottom: 4px; z-index: 3; cursor: pointer; text-align: center; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); user-select: none; }
+.shop-landlord svg { display: block; transition: transform .25s; }
+.shop-landlord.mood-gasp svg { animation: slGasp .5s ease-out; }
+@keyframes slGasp { 0% { transform: scale(1); } 40% { transform: scale(1.12) rotate(-3deg); } 100% { transform: scale(1); } }
+.shop-landlord-tag { font: 700 10px Georgia, serif; color: #e6c98a; letter-spacing: .5px; margin-top: -4px; text-shadow: 0 1px 2px #000; }
+.shop-landlord-bubble { position: absolute; right: 0; left: auto; bottom: 100%; white-space: nowrap; background: #fff8e6; color: #2a1a10; border: 2px solid #b8923f; border-radius: 12px; padding: 4px 9px; font: 700 12px system-ui, sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,.5); z-index: 4; }
+.tv .shop-landlord { left: 12px; bottom: 26px; }
+@media (max-width: 760px), (orientation: portrait) {
+  .tv .shop-landlord { display: none; } /* phone-sized TV view is already cramped */
+}
+@media (max-width: 600px) {
+  .play .shop-landlord { left: auto; right: 6px; bottom: auto; top: 4px; transform: scale(.54); transform-origin: top right; opacity: .96; }
+  .play .shop-landlord-bubble { font-size: 12px; right: 100%; left: auto; top: 14px; bottom: auto; margin-right: 6px; }
+}
+
+/* ---- AFK shot clock + Bum Deal ---- */
+.afk-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
+.afk-hand { position: fixed; }
+.shot-clock { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); pointer-events: none; background: rgba(10, 8, 6, .88); color: #f6e7bf; border: 1.5px solid #c9a24e; border-radius: 999px; padding: 3px 12px; font: 700 13px system-ui, sans-serif; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.6); }
+.shot-clock.mine { border-color: #ffe082; }
+.shot-clock.urgent { border-color: #ff5252; color: #ff8a80; animation: shotPulse .8s infinite alternate; }
+@keyframes shotPulse { from { box-shadow: 0 0 0 0 rgba(255,82,82,.6); } to { box-shadow: 0 0 0 6px rgba(255,82,82,0); } }
+.bum-deal-btn, .sit-in-btn { pointer-events: auto; position: absolute; right: 6px; top: 44px; background: linear-gradient(180deg, #3a2416, #1d110a); color: #f6e7bf; border: 1.5px solid #c9a24e; border-radius: 999px; padding: 5px 10px; font: 800 12px system-ui, sans-serif; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.6); }
+.bum-deal-btn.voted { background: #5d4037; color: #fff; }
+.sit-in-btn { top: 80px; border-color: #ffe082; }
+.afk-hand .bum-deal-btn { top: 92px; }
+.bum-deal-tv, .bum-notice { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); background: rgba(10,8,6,.9); color: #f6e7bf; border: 1.5px solid #c9a24e; border-radius: 12px; padding: 5px 14px; font: 800 15px system-ui, sans-serif; white-space: nowrap; }
+.bum-notice { top: 72px; font-size: 16px; }
+
+/* ---- Escape buttons ---- */
+.escape-btn { display: inline-flex; align-items: center; gap: 4px; background: linear-gradient(180deg, #f1d27a, #c9a24e); color: #1d110a; border: 1.5px solid #6e4d1c; border-radius: 999px; padding: 6px 12px; font: 800 13px system-ui, sans-serif; text-decoration: none; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.hand-join .hand-solo-escape { align-self: flex-start; }
+.hand-head .hand-solo-escape { padding: 3px 8px; font-size: 11px; }
+.tv .tv-phone-escape { padding: 6px 10px; font-size: 12px; }
+.tv, .hand { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+@media (max-width: 380px) { .play .shop-landlord { right: 4px; top: 2px; transform: scale(.48); } } /* 375-wide phones: nestled in top-right pocket above Macron */
+
+/* hand header: escape + clock share the row without covering the logo / room code */
+.hand-head { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+.hand-head .hand-solo-escape { order: -1; }
+.afk-hand .shot-clock { position: static; transform: none; display: inline-block; margin: 2px auto 0; }
+.afk-hand { display: flex; flex-direction: column; align-items: center; padding-top: 44px; }
+.afk-hand .bum-deal-btn { top: 172px; }
+.afk-hand .bum-notice { top: 120px; }
+.tv .shop-landlord { bottom: 44px; }
+/* phone TV: the escape button adds a header row, so push the stacked side panel (QR card) below it */
+@media (max-width: 760px), (orientation: portrait) {
+  .tv .tv-side { padding-top: 172px; }
+}

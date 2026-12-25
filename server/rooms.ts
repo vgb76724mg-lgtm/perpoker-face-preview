@@ -1,8 +1,11 @@
 // Perpoker Face — rooms, sockets, bot scheduling. FREE PLAY-MONEY ONLY.
 import type { WebSocket } from "ws";
 import { randomInt, randomUUID } from "node:crypto";
-import { PokerTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType } from "./poker/engine.js";
+import { PokerTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType, type Player } from "./poker/engine.js";
 import { decide, HIGH_ROLLERS, PERSONALITY, pickLine, Personality } from "./poker/bots.js";
+import { safePubRoster, isPubBotKey, isReservedBotName, PUB_PACE_MS, type PubPace } from "./poker/pubBots.js";
+
+export const OWNER_PIN = "4444";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 // v1.4 Game Speed dial. Relaxed is the new default (Gavin: "slightly slowing down the pace") so every bid can be watched flying into the pot.
@@ -56,6 +59,12 @@ class Room {
   speed: GameSpeed = DEFAULT_SPEED; streetTimer: NodeJS.Timeout | null = null;
   botDelayOverride: number | null = null; streetDelayOverride: number | null = null; dealDelayOverride: number | null = null;
   bidTickerOn = true;
+  // Additions 24 Dec 2026 (banked 19 Dec): AFK shot clock + "Bum Deal" majority vote. Multiplayer only (2+ real players).
+  shotClockSec = 30; afkTimer: NodeJS.Timeout | null = null; afkKey = ""; afkEndsAt = 0;
+  missedTurns = new Map<string, number>();
+  bumVotes = new Set<string>(); bumHand = -1; bumNotice: { text: string; at: number } | null = null;
+  // 1-tap Pub Table House Bots (owner dials behind PIN 4444)
+  pubCap = 5; pubPace: PubPace = "pub"; pubBanterOn = true;
   autoDeal: boolean; botTimer: NodeJS.Timeout | null = null; dealTimer: NodeJS.Timeout | null = null; idleTimer: NodeJS.Timeout | null = null;
   chat: { from: string; text: string; at: number; emote?: boolean }[] = [];
   emittedEvents = 0; lastBanter = new Map<string, number>(); lastAnyBanter = 0; handSeen = 0;
@@ -75,6 +84,26 @@ class Room {
     return added;
   }
   removeBots() { this.table.seats.forEach((p, i) => { if (p?.isBot) this.table.removePlayer(i); }); }
+  pubCount() { return this.table.players().filter((p) => isPubBotKey(p.botKey) && !p.leaving).length; }
+  /** Seat pub regulars until the pub-bot count reaches target (never above the owner cap, never a reserved name). */
+  addPubBots(target: number) {
+    let added = 0;
+    const want = Math.min(this.pubCap, Math.max(0, target));
+    // Shuffle-bag order so every regular, including Sparky Sid, gets a turn at the table.
+    const roster = safePubRoster();
+    for (let i = roster.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [roster[i], roster[j]] = [roster[j], roster[i]]; }
+    for (const pers of roster) {
+      if (this.pubCount() >= want) break;
+      if (isReservedBotName(pers.name)) continue;
+      if (this.table.players().some((p) => p.botKey === pers.key && !p.leaving)) continue;
+      if (this.table.players().some((p) => p.name.trim().toLowerCase() === pers.name.toLowerCase())) continue;
+      const seat = this.table.addPlayer(newPlayer({ id: "bot-" + pers.key, name: pers.name, isBot: true, botKey: pers.key, avatar: "pub", stack: this.table.startingStack }));
+      if (seat < 0) break; added++;
+    }
+    return added;
+  }
+  clearPubBots() { this.table.seats.forEach((p, i) => { if (p?.isBot && isPubBotKey(p.botKey)) this.table.removePlayer(i); }); }
+  canSeatBots(c: Client) { return this.isHostAction(c) || c.role === "tv" || (c.role === "player" && !!c.playerId && this.table.seatOf(c.playerId) >= 0); }
   // OLL-344: invited friends are never left as spectators while a House Player holds a seat.
   pending: { c: Client; seat: number }[] = [];
   reserved = new Set<number>();
@@ -152,20 +181,21 @@ class Room {
         for (const id of this.lateJoin) { const si = this.table.seatOf(id); if (si >= 0 && view.seats[si]) (view.seats[si] as any).waitingNext = true; }
         for (const x of this.pending) { if (view.seats[x.seat]) (view.seats[x.seat] as any).waitingNext = true; }
       }
-      send(c, { t: "state", state: view, room: { waitingNextHand: c.pendingSeat !== undefined || (!!c.playerId && this.lateJoin.has(c.playerId) && this.table.inProgress()), code: this.code, mode: this.mode, autoDeal: this.autoDeal, isHost: this.isHostAction(c), role: c.role, playerId: c.playerId, humans: this.table.players().filter((p) => !p.isBot).length + this.pending.filter((x) => this.clients.has(x.c)).length, bots: this.table.players().filter((p) => p.isBot).length, freeSeats: this.table.seats.filter((s) => !s).length, emojiOn: this.emojiOn, emojiMax: this.emojiMax, speed: this.speed, botDelayMs: this.botDelayOverride, streetDelayMs: this.streetDelayOverride, dealDelayMs: this.dealDelayOverride, bidTickerOn: this.bidTickerOn } });
+      send(c, { t: "state", state: view, room: { waitingNextHand: c.pendingSeat !== undefined || (!!c.playerId && this.lateJoin.has(c.playerId) && this.table.inProgress()), code: this.code, mode: this.mode, autoDeal: this.autoDeal, isHost: this.isHostAction(c), role: c.role, playerId: c.playerId, humans: this.table.players().filter((p) => !p.isBot).length + this.pending.filter((x) => this.clients.has(x.c)).length, bots: this.table.players().filter((p) => p.isBot).length, freeSeats: this.table.seats.filter((s) => !s).length, emojiOn: this.emojiOn, emojiMax: this.emojiMax, speed: this.speed, botDelayMs: this.botDelayOverride, streetDelayMs: this.streetDelayOverride, dealDelayMs: this.dealDelayOverride, bidTickerOn: this.bidTickerOn, pubBots: this.pubCount(), pubCap: this.pubCap, pubPace: this.pubPace, pubBanterOn: this.pubBanterOn, ...this.afkMeta(c) } });
     }
   }
   sendAll(msg: unknown) { for (const c of this.clients) send(c, msg); }
 
   banter(pers: Personality | undefined, kind: keyof Personality["lines"], force = false) {
     if (!pers) return;
+    if (isPubBotKey(pers.key) && !this.pubBanterOn) return;
     // Gavin: Old Bo ("Joe") speaks ONLY when he loses (lost showdown / bad beat / bust).
     if (pers.key === "oldbo" && kind !== "lose" && kind !== "bust") return;
     const now = Date.now();
     if (!force && (now - this.lastAnyBanter < 3500 || now - (this.lastBanter.get(pers.key) || 0) < 14000 || Math.random() > 0.45)) return;
     if (force && now - (this.lastBanter.get(pers.key) || 0) < 6000) return;
     this.lastAnyBanter = now; this.lastBanter.set(pers.key, now);
-    this.sendAll({ t: "banter", botKey: pers.key, name: pers.name, avatar: pers.avatar, kind, text: pickLine(pers, kind) });
+    this.sendAll({ t: "banter", botKey: pers.key, name: pers.name, avatar: pers.avatar, kind, text: pickLine(pers, kind), ...(isPubBotKey(pers.key) ? { holdMs: 2500 } : {}) });
   }
 
   flushEvents() {
@@ -223,6 +253,7 @@ class Room {
     }
     this.broadcast();
     this.scheduleBot();
+    this.scheduleAfk();
   }
 
   scheduleDeal(delay = this.dealDelay()) {
@@ -257,11 +288,97 @@ class Room {
         const pers = PERSONALITY[p.botKey!];
         if (d.lineKind) this.banter(pers, d.lineKind, d.lineKind === "allin");
         this.afterChange();
-      }, Math.round(this.botDelay() * (0.88 + Math.random() * 0.24)));
+      }, Math.round((isPubBotKey(p.botKey) && ENV_BOT === null && this.botDelayOverride === null ? PUB_PACE_MS[this.pubPace] : this.botDelay()) * (0.88 + Math.random() * 0.24)));
     } else if (!p.connected) {
       const seat = t.toAct;
       this.botTimer = setTimeout(() => { this.botTimer = null; if (t.toAct === seat && t.inProgress()) { t.act(seat, t.legal(seat).canCheck ? "check" : "fold"); this.afterChange(); } else this.scheduleBot(); }, 4000);
     }
+  }
+
+  // ---------- Additions 24 Dec 2026: AFK shot clock + Bum Deal vote ----------
+  realPlayers(): Player[] { return this.table.players().filter((p) => !p.isBot); }
+  multiHuman() { return this.realPlayers().filter((p) => p.connected).length >= 2; }
+
+  afkMeta(c: Client) {
+    const t = this.table;
+    const seat = c.playerId ? t.seatOf(c.playerId) : -1;
+    const voters = this.realPlayers().filter((p) => p.connected && p.inHand);
+    const needed = Math.max(2, Math.ceil((voters.length * 2) / 3));
+    return {
+      shotClockSec: this.shotClockSec,
+      shotEndsAt: this.afkTimer ? this.afkEndsAt : 0,
+      shotSeat: this.afkTimer ? t.toAct : -1,
+      multiHuman: this.multiHuman(),
+      youSittingOut: seat >= 0 ? !!t.seats[seat]!.sittingOut : false,
+      bumDeal: {
+        open: this.multiHuman() && (t.inProgress() || t.streetHeld),
+        votes: this.bumHand === t.handNo ? [...this.bumVotes].filter((id) => voters.some((p) => p.id === id)).length : 0,
+        needed,
+        youVoted: this.bumHand === t.handNo && !!c.playerId && this.bumVotes.has(c.playerId),
+      },
+      bumNotice: this.bumNotice && Date.now() - this.bumNotice.at < 6000 ? this.bumNotice.text : null,
+    };
+  }
+
+  scheduleAfk() {
+    const t = this.table;
+    const seat = t.toAct;
+    const p = seat >= 0 ? t.seats[seat] : null;
+    const active = this.shotClockSec > 0 && this.multiHuman() && t.inProgress() && !t.streetHeld && !!p && !p.isBot && p.connected;
+    const key = active ? t.handNo + ":" + seat + ":" + t.phase + ":" + p!.lastAction + ":" + t.board.length + ":" + p!.bet + ":" + t.currentBet : "";
+    if (!active) { if (this.afkTimer) { clearTimeout(this.afkTimer); this.afkTimer = null; } this.afkKey = ""; return; }
+    if (this.afkTimer && key === this.afkKey) return;
+    if (this.afkTimer) clearTimeout(this.afkTimer);
+    this.afkKey = key;
+    const ms = this.shotClockSec * 1000;
+    this.afkEndsAt = Date.now() + ms;
+    const hand = t.handNo;
+    this.afkTimer = setTimeout(() => {
+      this.afkTimer = null;
+      if (t.toAct !== seat || t.handNo !== hand || !t.inProgress()) { this.scheduleAfk(); return; }
+      const q = t.seats[seat]!;
+      const L = t.legal(seat);
+      const r = t.act(seat, L.canCheck ? "check" : "fold");
+      if (!r.ok) t.act(seat, "fold");
+      q.lastAction = (L.canCheck ? "CHECK" : "FOLD");
+      const missed = (this.missedTurns.get(q.id) || 0) + 1;
+      this.missedTurns.set(q.id, missed);
+      this.sendAll({ t: "chat", from: "Dealer", text: q.name + " ran out of time — auto-" + (L.canCheck ? "check" : "fold") + ".", at: Date.now() });
+      if (missed >= 2) {
+        q.sittingOut = true;
+        this.sendAll({ t: "chat", from: "Dealer", text: q.name + " sat out after 2 missed turns. Tap I'm back to rejoin.", at: Date.now() });
+      }
+      this.afkKey = "";
+      this.afterChange();
+    }, ms);
+    this.afkTimer.unref?.();
+    this.broadcast();
+  }
+
+  bumDealVote(c: Client, seat: number) {
+    const t = this.table;
+    if (seat < 0 || !c.playerId || t.seats[seat]!.isBot) return;
+    if (!this.multiHuman() || !(t.inProgress() || t.streetHeld)) return send(c, { t: "error", error: "Bum Deal is for tables with 2+ real players during a hand" });
+    if (this.bumHand !== t.handNo) { this.bumVotes.clear(); this.bumHand = t.handNo; }
+    if (this.bumVotes.has(c.playerId)) this.bumVotes.delete(c.playerId); else this.bumVotes.add(c.playerId);
+    const voters = this.realPlayers().filter((p) => p.connected && p.inHand);
+    const votes = [...this.bumVotes].filter((id) => voters.some((p) => p.id === id)).length;
+    const needed = Math.max(2, Math.ceil((voters.length * 2) / 3));
+    if (votes >= needed) {
+      if (this.streetTimer) { clearTimeout(this.streetTimer); this.streetTimer = null; }
+      if (this.dealTimer) { clearTimeout(this.dealTimer); this.dealTimer = null; }
+      if (this.botTimer) { clearTimeout(this.botTimer); this.botTimer = null; }
+      if (t.voidHand()) {
+        this.bumNotice = { text: "🤢 Bum Deal! Stakes refunded — redealing.", at: Date.now() };
+        this.sendAll({ t: "chat", from: "Dealer", text: "Bum Deal voted (" + votes + "/" + voters.length + "). All stakes refunded, redealing.", at: Date.now() });
+        this.bumVotes.clear();
+        this.handSeen = t.handNo;
+        this.scheduleDeal(2500);
+      }
+    } else if (this.bumVotes.has(c.playerId)) {
+      this.sendAll({ t: "chat", from: "Dealer", text: t.seats[seat]!.name + " calls Bum Deal (" + votes + "/" + needed + " votes).", at: Date.now() });
+    }
+    this.broadcast();
   }
 
   handle(c: Client, m: any) {
@@ -270,6 +387,7 @@ class Room {
     switch (m.t) {
       case "action": {
         if (seat < 0) return send(c, { t: "error", error: "You're not seated" });
+        if (seat >= 0 && t.seats[seat]) this.missedTurns.delete(t.seats[seat]!.id);
         const r = t.act(seat, m.action as ActionType, m.amount);
         if (!r.ok) return send(c, { t: "error", error: r.error });
         this.afterChange(); return;
@@ -291,6 +409,17 @@ class Room {
         this.autoDeal = m.autoDeal ?? true; this.broadcast(); return;
       case "fillBots": if (!this.isHostAction(c)) return; this.addBots(Math.max(0, Math.min(5, Number(m.count ?? MAX_SEATS)))); this.afterChange(); return;
       case "removeBots": if (!this.isHostAction(c)) return; this.removeBots(); this.afterChange(); return;
+      // 1-tap Pub Table House Bots: any seated player or the TV can fill a quiet table.
+      case "pubFill": if (!this.canSeatBots(c)) return; this.addPubBots(this.pubCap); this.afterChange(); return;
+      case "pubAdd": if (!this.canSeatBots(c)) return; this.addPubBots(this.pubCount() + 1); this.afterChange(); return;
+      case "pubClear": if (!this.canSeatBots(c)) return; this.clearPubBots(); this.afterChange(); return;
+      case "pubSettings": {
+        if (String(m.pin ?? "") !== OWNER_PIN) { send(c, { t: "error", error: "Owner PIN needed for House Bot settings" }); return; }
+        if (Number.isInteger(m.cap)) this.pubCap = Math.max(1, Math.min(5, m.cap));
+        if (m.pace === "snappy" || m.pace === "pub" || m.pace === "chill") this.pubPace = m.pace;
+        if (typeof m.banter === "boolean") this.pubBanterOn = m.banter;
+        this.broadcast(); return;
+      }
       case "autoDeal": if (!this.isHostAction(c)) return; this.autoDeal = !!m.on; if (this.autoDeal && t.phase !== "preflop" && !t.inProgress()) this.scheduleDeal(1200); this.broadcast(); return;
       case "settings": if (!this.isHostAction(c)) return;
         if (!t.inProgress() && Number.isInteger(m.bigBlind) && m.bigBlind >= 2 && m.bigBlind <= 200) { t.bigBlind = m.bigBlind; t.smallBlind = Math.max(1, Math.floor(m.bigBlind / 2)); }
@@ -310,6 +439,7 @@ class Room {
         else if (typeof m.dealDelayMs === "number" && Number.isFinite(m.dealDelayMs)) this.dealDelayOverride = Math.max(2000, Math.min(12000, Math.round(m.dealDelayMs)));
         if (typeof m.bidTickerOn === "boolean") this.bidTickerOn = m.bidTickerOn;
         if (typeof m.emojiOn === "boolean") { this.emojiOn = m.emojiOn; if (!this.emojiOn) { this.emojis.clear(); this.sendAll({ t: "emojiClear" }); } }
+        if (Number.isInteger(m.shotClockSec) && m.shotClockSec >= 0 && m.shotClockSec <= 120) { this.shotClockSec = m.shotClockSec; this.afkKey = ""; this.scheduleAfk(); }
         if (m.emojiMax === 1 || m.emojiMax === 2) { this.emojiMax = m.emojiMax; for (const [, l] of this.emojis) while (l.length > this.emojiMax) l.shift(); for (const [s, l] of this.emojis) this.sendAll({ t: "emojiSeat", seat: s, items: l }); }
         this.broadcast(); return;
       case "newGame": if (!this.isHostAction(c)) return;
@@ -322,6 +452,11 @@ class Room {
         t.board = []; t.phase = "waiting"; t.toAct = -1; t.handNo = 0; t.smallBlind = base ? base.sb : 25; t.bigBlind = base ? base.bb : 50; t.lastSummary = null; this.handSeen = 0;
         this.sendAll({ t: "chat", from: "Dealer", text: "New game! Everyone back to " + t.startingStack.toLocaleString() + " free play-money Acid Chips.", at: Date.now() });
         this.broadcast(); if (this.autoDeal) this.scheduleDeal(1500); return;
+      case "bumDealVote": { this.bumDealVote(c, seat); return; }
+      case "sitIn": { // back from an AFK sit-out
+        if (seat >= 0) { const p = t.seats[seat]!; p.sittingOut = false; this.missedTurns.delete(p.id); if (this.autoDeal && !t.inProgress() && !this.dealTimer && t.eligibleToPlay() >= 2) this.scheduleDeal(1200); this.broadcast(); }
+        return;
+      }
       case "rebuy": if (seat >= 0 && t.rebuy(seat)) { this.sendAll({ t: "chat", from: "Dealer", text: t.seats[seat]!.name + " grabbed a free rebuy (" + t.startingStack.toLocaleString() + " Acid Chips).", at: Date.now() }); if (this.autoDeal && !t.inProgress()) this.scheduleDeal(1500); this.broadcast(); } return;
       case "emoji": { // v1.3 phone emoji pop-ups beside the sender's seat (max 1-2 per seat, ~1s cooldown)
         if (!this.emojiOn) return;
@@ -387,7 +522,8 @@ export function attach(ws: WebSocket) {
         if (mode === "tv") { c.role = "tv"; c.playerId = null; }
         else { c.role = "player"; room.seatHuman(c); }
         const bots = Math.max(0, Math.min(5, Number(m.bots ?? (mode === "solo" ? 5 : 0))));
-        room.addBots(bots);
+        if (m.pubBots) room.addPubBots(Math.max(1, Math.min(5, Number(m.pubBots === true ? 5 : m.pubBots))));
+        else room.addBots(bots);
         send(c, { t: "welcome", room: room.code, playerId: c.playerId, role: c.role, mode: room.mode, chat: room.chat });
         if (mode === "solo") room.scheduleDeal(700); else room.broadcast();
         return;
