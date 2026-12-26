@@ -700,3 +700,18 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 /* Top seat: banter sits beside the name plate, clear of its hole cards and the header */
 .seat.side-t .bubble.bubble-below{top:50%;bottom:auto;left:calc(100% + 8px);transform:translateY(-50%)}
 .seat.side-t .bubble.bubble-below:after{top:50%;bottom:auto;left:auto;right:100%;transform:translateY(-50%);border:7px solid transparent;border-right-color:#fff}
+
+/* OLL-534: bottom emote pills removed — let the phone table grow into the reclaimed height (taller felt, bigger community cards) */
+@media (max-width:600px) and (orientation:portrait){
+  .play .play-main{padding:2px 0;align-items:flex-start}
+  .play .felt-wrap{aspect-ratio:auto;width:100%;height:100%;max-height:100%}
+  .play .felt{inset:7% 5% 8% 5%}
+  .play .board .pcard,.play .board .card-slot{width:46px!important;height:64px!important}
+  /* Hand in progress: your hole cards peek up from the bottom-left, so stop the taller table just above them */
+  .play .play-main:has(+ .play-foot .hero-fan) .felt-wrap,
+  .play:has(.play-foot .hero-fan) .play-main .felt-wrap{height:calc(100% - 78px)}
+}
+/* OLL-534: with the taller table the Go Blind pill + emoji circle ride down beside your hole cards, clear of your chip stack */
+@media (max-width:390px) and (orientation:portrait){
+  .play:has(.play-foot .hero-fan) .emoji-fab-wrap{bottom:128px}
+}

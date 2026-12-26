@@ -7,7 +7,7 @@ import { ActionBar } from "../components/ActionBar";
 import { TopBar } from "../components/TopBar";
 import { EmojiFab } from "../components/EmojiFab";
 import { ProfileEditor, ProfileBadge, loadProfile, saveProfile, profileToAvatar, type Profile } from "../components/ProfilePic";
-import { ChatPanel, EmoteBar } from "../components/Chat";
+import { ChatPanel } from "../components/Chat";
 import { Bubbles } from "../components/Bubbles";
 import { QR } from "../components/QR";
 import { FreeBadge, Logo } from "../components/Badge";
@@ -181,7 +181,6 @@ function Game({ hello }: { hello: Hello }) {
           );
         })()}
         {state.legal && localBlind && !isBlind ? <div className="hint-mini">🙈 Playing Blind — tap 👀 Peek or your cards to reveal</div> : state.legal && (isBlind ? <div className="hint-mini">🙈 Playing Blind — tap cards or 👀 Look at Cards to reveal</div> : state.hint ? <div className="hint-mini">🃏 {state.hint}</div> : null)}
-        <EmoteBar send={send} />
       </footer>
       <FeedbackPop />
       {(error || toast) && <div className="toast">{error || toast}</div>}
