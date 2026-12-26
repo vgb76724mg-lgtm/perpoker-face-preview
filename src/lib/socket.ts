@@ -4,6 +4,33 @@ import { sfx } from "../audio/sfx";
 import { aoa } from "../audio/aoa";
 import { voiceSlots } from "../audio/voiceSlots";
 import { voiceSprinkle } from "../audio/voiceSprinkle";
+
+// ---- Shared bells / horns / whistles / crowd snippets + favourite original Perp Boy tune loop (26 Dec 2026, JS47) ----
+// Gentle background level, follows this game's sound + volume (and the music toggle for the tune loop), spaced by cooldowns.
+type AoaSfxApi = { configure(o: { level: () => number }): void; play(n: string, o?: Record<string, unknown>): boolean; playPair(a: string, b: string, o?: Record<string, unknown>): boolean; playAlternate(k: string, a: string, b: string, o?: Record<string, unknown>): boolean; bedStart(o?: { gain?: number }): void; bedStop(): void };
+const aoaSfx = (): AoaSfxApi | null => (typeof window !== "undefined" ? ((window as unknown as { AoaSfx?: AoaSfxApi }).AoaSfx ?? null) : null);
+const aoaLevel = () => (sfx.s.sfxOn ? sfx.s.volume : 0);
+const aoaMusicLevel = () => (sfx.s.sfxOn && sfx.s.musicOn ? sfx.s.volume : 0);
+let aoaBedOn = false;
+function aoaSyncBed() {
+  const a = aoaSfx(); if (!a) return;
+  try {
+    a.configure({ level: aoaMusicLevel });
+    if (!aoaBedOn) { aoaBedOn = true; a.bedStart({ gain: 0.17 }); }
+  } catch { /* never break the table */ }
+}
+function aoaStinger(fn: (a: AoaSfxApi) => void) {
+  const a = aoaSfx(); if (!a) return;
+  try { a.configure({ level: aoaLevel }); fn(a); } catch { /* never break the table */ }
+  aoaSyncBed();
+}
+if (typeof window !== "undefined") {
+  try { sfx.subscribe(() => aoaSyncBed()); } catch { /* */ }
+  const kick = () => aoaSyncBed();
+  window.addEventListener("pointerdown", kick, { passive: true });
+  window.addEventListener("touchend", kick, { passive: true });
+  window.addEventListener("keydown", kick);
+}
 import { parodyVoices } from "../additions/parodyVoices";
 
 export function playerId(): string {
@@ -181,6 +208,8 @@ function diffSounds(a: TableState | null, b: TableState) {
     }
     sfx.saloonWin(bigPot);
     if (winners.length) {
+      if (bigPot) aoaStinger((a) => a.playPair("jackpot", "football", { gain: 0.32, gain2: 0.28 })); // big pot / all-in / showdown win
+      else aoaStinger((a) => a.playAlternate("pfWin", "tennis", "bell", { gain: 0.28 })); // regular pot win
       if (bigPot) aoa.playJackpot(); // big pot / All-In win: bell + siren whoop + till ka-ching + coin trough
       else { aoa.playCashDrawer(); aoa.playCoinClink(3); } // vintage pub till "ka-ching!" on every regular win
     }
