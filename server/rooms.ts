@@ -1,12 +1,40 @@
 // Perpoker Face — rooms, sockets, bot scheduling. FREE PLAY-MONEY ONLY.
 import type { WebSocket } from "ws";
 import { randomInt, randomUUID } from "node:crypto";
+import { aoaLinkFrom, aoaOpen, aoaSync, aoaClose, aoaBeat, aoaTopup, AOA_TABLE_BEAT_MS } from "./aoaTableWallet.js";
 import { PokerTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType, type Player } from "./poker/engine.js";
 import { decide, HIGH_ROLLERS, PERSONALITY, pickLine, Personality } from "./poker/bots.js";
 import { safePubRoster, isPubBotKey, isReservedBotName, PUB_PACE_MS, type PubPace } from "./poker/pubBots.js";
 
 export const OWNER_PIN = "4444";
 
+
+// ===== AOA SOLO PAUSE (OLL-553, 27 Dec 2026, JS47). Isolated helper: while a SOLO table is paused from the pause menu,
+// gameplay timers scheduled from now on wait; timers that fall due while paused are held and run on resume with the time they had left.
+const aoaPauseRooms = new WeakSet<object>();
+const aoaHeldTimers = new WeakMap<object, { fn: () => void; left: number }[]>();
+function aoaSetTimeout(room: object, fn: () => void, ms?: number) {
+  const due = Date.now() + (Number(ms) || 0);
+  return setTimeout(function aoaTick() {
+    if (room && aoaPauseRooms.has(room)) {
+      const list = aoaHeldTimers.get(room) || [];
+      list.push({ fn, left: Math.max(0, due - Date.now()) });
+      aoaHeldTimers.set(room, list);
+      return;
+    }
+    fn();
+  }, ms);
+}
+function aoaSetPaused(room: object, on: boolean) {
+  if (!room) return;
+  if (on) { aoaPauseRooms.add(room); return; }
+  if (!aoaPauseRooms.has(room)) return;
+  aoaPauseRooms.delete(room);
+  const list = aoaHeldTimers.get(room) || [];
+  aoaHeldTimers.delete(room);
+  for (const h of list) aoaSetTimeout(room, h.fn, h.left);
+}
+// ===== end AOA SOLO PAUSE =====
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 // v1.4 Game Speed dial. Relaxed is the new default (Gavin: "slightly slowing down the pace") so every bid can be watched flying into the pot.
 export type GameSpeed = "relaxed" | "normal" | "fast";
@@ -22,7 +50,7 @@ const ENV_DEAL = process.env.PF_DEAL_DELAY_MS ? Number(process.env.PF_DEAL_DELAY
 const ENV_STREET = process.env.PF_STREET_DELAY_MS ? Number(process.env.PF_STREET_DELAY_MS) : null;
 const rooms = new Map<string, Room>();
 
-interface Client { ws: WebSocket; playerId: string | null; role: "player" | "tv" | "spectator"; name: string; room: Room | null; isHost: boolean; pendingSeat?: number }
+interface Client { ws: WebSocket; playerId: string | null; role: "player" | "tv" | "spectator"; name: string; room: Room | null; isHost: boolean; pendingSeat?: number; aoa?: any }
 type Mode = "solo" | "online" | "tv";
 
 function send(c: Client, msg: unknown) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(msg)); }
@@ -108,12 +136,39 @@ class Room {
   pending: { c: Client; seat: number }[] = [];
   reserved = new Set<number>();
   lateJoin = new Set<string>();
+  // AOA TABLE WALLET (shared wallet) ----
+  aoaLinks = new Map<string, any>(); // playerId -> link (kept while a seat stays after a disconnect)
+  aoaSeatChips(link: any): number | null { return link && typeof link.seat === "number" ? link.seat : null; }
+  aoaWealth(seat: number): number { const p = this.table.seats[seat]; return p ? p.stack + (p.committed || 0) : 0; }
+  aoaSyncAll() {
+    for (const [pid, link] of this.aoaLinks) { const s = this.table.seatOf(pid); if (s >= 0) void aoaSync(link, this.aoaWealth(s)); }
+  }
+  aoaLinkedWealth() {
+    const m = new Map<string, number>();
+    for (const pid of this.aoaLinks.keys()) { const s = this.table.seatOf(pid); if (s >= 0) m.set(pid, this.aoaWealth(s)); }
+    return m;
+  }
+  aoaKeepLinked(before: Map<string, number>) {
+    for (const [pid, w] of before) { const s = this.table.seatOf(pid); if (s >= 0) { const p = this.table.seats[s]!; p.stack = w; p.committed = 0; p.bet = 0; p.busted = w <= 0; } }
+  }
+  aoaCashOut(pid: string) {
+    const link = this.aoaLinks.get(pid); if (!link) return;
+    this.aoaLinks.delete(pid);
+    const s = this.table.seatOf(pid);
+    const p = s >= 0 ? this.table.seats[s] : null;
+    let w = 0;
+    if (p) { w = p.stack + (p.committed || 0); p.committed = 0; p.bet = 0; }
+    void aoaClose(link, w);
+    if (s >= 0) { if (this.table.inProgress()) this.table.removePlayer(s); this.table.seats[s] = null; }
+  }
+
   seatHuman(c: Client): number {
     const waiting = this.pending.find((x) => x.c.playerId === c.playerId);
     if (waiting) { if (waiting.c !== c) { const i = this.pending.indexOf(waiting); this.pending[i] = { c, seat: waiting.seat }; } c.pendingSeat = waiting.seat; return waiting.seat; } // reconnect while waiting for the next deal
     const existing = c.playerId ? this.table.seatOf(c.playerId) : -1;
+    if (existing >= 0 && c.aoa && c.aoa.fresh && this.mode === "solo") { /* solo never resumes an old seat */ }
     if (existing >= 0) { const p = this.table.seats[existing]!; p.connected = true; p.sittingOut = false; p.leaving = false; p.name = c.name; return existing; }
-    let seat = this.table.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: this.table.startingStack }));
+    let seat = this.table.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: this.aoaSeatChips(c.aoa) ?? this.table.startingStack }));
     if (seat >= 0) return seat;
     const t = this.table;
     const botAt = (i: number) => { const p = t.seats[i]; return !!p?.isBot && !this.reserved.has(i); };
@@ -122,7 +177,7 @@ class Room {
     if (!t.inProgress()) { // between hands: a House Player gives up its seat straight away
       const b = idx.find((i) => !t.seats[i]!.inHand || t.seats[i]!.folded) ?? idx[0];
       t.seats[b] = null;
-      return t.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: t.startingStack }), b);
+      return t.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: this.aoaSeatChips(c.aoa) ?? t.startingStack }), b);
     }
     // hand in progress: a folded / not-dealt House Player can be swapped out right now (its chips stay in the pot)
     const folded = idx.find((i) => !t.seats[i]!.inHand || t.seats[i]!.folded);
@@ -161,8 +216,8 @@ class Room {
     for (const { c, seat } of this.pending) {
       const occ = t.seats[seat];
       if (occ?.isBot) t.seats[seat] = null;
-      let s = !t.seats[seat] ? t.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: t.startingStack }), seat) : t.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: t.startingStack }));
-      if (s < 0) { const b = t.seats.findIndex((p) => p?.isBot); if (b >= 0) { t.seats[b] = null; s = t.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: t.startingStack }), b); } }
+      let s = !t.seats[seat] ? t.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: this.aoaSeatChips(c.aoa) ?? t.startingStack }), seat) : t.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: this.aoaSeatChips(c.aoa) ?? t.startingStack }));
+      if (s < 0) { const b = t.seats.findIndex((p) => p?.isBot); if (b >= 0) { t.seats[b] = null; s = t.addPlayer(newPlayer({ id: c.playerId!, name: c.name, stack: this.aoaSeatChips(c.aoa) ?? t.startingStack }), b); } }
       c.pendingSeat = undefined;
       if (![...this.clients].includes(c)) { const ss = c.playerId ? t.seatOf(c.playerId) : -1; if (ss >= 0) t.seats[ss] = null; } // left while waiting
     }
@@ -171,6 +226,7 @@ class Room {
   isHostAction(c: Client) { return c.isHost || this.mode === "solo"; }
 
   broadcast() {
+    this.aoaSyncAll();
     for (const c of this.clients) {
       const view = this.table.view(c.role === "player" ? c.playerId : null);
       if (c.pendingSeat !== undefined && view.youSeat < 0) { // waiting friend sees the table from their reserved seat, without that House Player's cards
@@ -225,13 +281,14 @@ class Room {
   }
 
   afterChange() {
+    this.aoaSyncAll(); // AOA TABLE WALLET: report seat chips after every table change
     this.ensureStreetWatchdog();
     this.flushEvents();
     const t = this.table;
     if (t.streetHeld) { // v1.4: bets stay on the felt for a readable beat, then sweep into the pot as the next street / showdown lands
       // Arm the release FIRST so nothing in the broadcast can leave the table stuck on "Bets sweeping into the pot…".
       this.streetHeldSince = Date.now();
-      if (!this.streetTimer) this.streetTimer = setTimeout(() => {
+      if (!this.streetTimer) this.streetTimer = aoaSetTimeout(this, () => {
         this.streetTimer = null;
         this.releaseHeldStreet();
       }, this.streetDelay());
@@ -258,7 +315,7 @@ class Room {
 
   scheduleDeal(delay = this.dealDelay()) {
     if (this.dealTimer) clearTimeout(this.dealTimer);
-    this.dealTimer = setTimeout(() => { this.dealTimer = null; this.startHand(); }, delay);
+    this.dealTimer = aoaSetTimeout(this, () => { this.dealTimer = null; this.startHand(); }, delay);
   }
   startHand() {
     const t = this.table;
@@ -279,7 +336,7 @@ class Room {
     const p = t.seats[t.toAct]!;
     if (p.isBot) {
       const seat = t.toAct, hand = t.handNo;
-      this.botTimer = setTimeout(() => {
+      this.botTimer = aoaSetTimeout(this, () => {
         this.botTimer = null;
         if (t.toAct !== seat || t.handNo !== hand || !t.inProgress()) { this.scheduleBot(); return; }
         const d = decide(t, seat);
@@ -291,7 +348,7 @@ class Room {
       }, Math.round((isPubBotKey(p.botKey) && ENV_BOT === null && this.botDelayOverride === null ? PUB_PACE_MS[this.pubPace] : this.botDelay()) * (0.88 + Math.random() * 0.24)));
     } else if (!p.connected) {
       const seat = t.toAct;
-      this.botTimer = setTimeout(() => { this.botTimer = null; if (t.toAct === seat && t.inProgress()) { t.act(seat, t.legal(seat).canCheck ? "check" : "fold"); this.afterChange(); } else this.scheduleBot(); }, 4000);
+      this.botTimer = aoaSetTimeout(this, () => { this.botTimer = null; if (t.toAct === seat && t.inProgress()) { t.act(seat, t.legal(seat).canCheck ? "check" : "fold"); this.afterChange(); } else this.scheduleBot(); }, 4000);
     }
   }
 
@@ -333,7 +390,7 @@ class Room {
     const ms = this.shotClockSec * 1000;
     this.afkEndsAt = Date.now() + ms;
     const hand = t.handNo;
-    this.afkTimer = setTimeout(() => {
+    this.afkTimer = aoaSetTimeout(this, () => {
       this.afkTimer = null;
       if (t.toAct !== seat || t.handNo !== hand || !t.inProgress()) { this.scheduleAfk(); return; }
       const q = t.seats[seat]!;
@@ -385,6 +442,9 @@ class Room {
     const t = this.table;
     const seat = c.playerId ? t.seatOf(c.playerId) : -1;
     switch (m.t) {
+      case "aoaPause": case "aoaResume": // AOA SOLO PAUSE: only a solo table pauses
+        if (this.mode === "solo") aoaSetPaused(this, m.t === "aoaPause");
+        return;
       case "action": {
         if (seat < 0) return send(c, { t: "error", error: "You're not seated" });
         if (seat >= 0 && t.seats[seat]) this.missedTurns.delete(t.seats[seat]!.id);
@@ -427,7 +487,7 @@ class Room {
         if (Number.isInteger(m.startingStack) && STACK_PRESETS[m.startingStack]) {
           t.startingStack = m.startingStack;
           const b = STACK_PRESETS[m.startingStack]; t.smallBlind = b.sb; t.bigBlind = b.bb;
-          if (!t.inProgress()) { for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; } }
+          if (!t.inProgress()) { const keep = this.aoaLinkedWealth(); for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; } this.aoaKeepLinked(keep); }
           this.sendAll({ t: "chat", from: "Dealer", text: "Starting stack set to " + t.startingStack.toLocaleString() + " Acid Chips (blinds " + t.smallBlind + "/" + t.bigBlind + ")" + (t.inProgress() ? " — applies from the next new game." : "."), at: Date.now() });
         }
         if (m.speed === "relaxed" || m.speed === "normal" || m.speed === "fast") { this.speed = m.speed; if (m.botDelayMs === undefined) this.botDelayOverride = null; if (m.streetDelayMs === undefined) this.streetDelayOverride = null; if (m.dealDelayMs === undefined) this.dealDelayOverride = null; }
@@ -446,7 +506,7 @@ class Room {
         if (this.dealTimer) clearTimeout(this.dealTimer);
         if (t.inProgress()) { t.phase = "waiting"; for (const p of t.players()) { p.stack += p.committed; p.committed = 0; p.bet = 0; } }
         const base = STACK_PRESETS[t.startingStack];
-        for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; p.inHand = false; p.hole = []; p.lastAction = null; p.folded = false; p.allIn = false; }
+        { const keep = this.aoaLinkedWealth(); for (const p of t.players()) { p.stack = t.startingStack; p.busted = false; p.inHand = false; p.hole = []; p.lastAction = null; p.folded = false; p.allIn = false; } this.aoaKeepLinked(keep); }
         if (this.streetTimer) { clearTimeout(this.streetTimer); this.streetTimer = null; }
         t.streetHeld = false;
         t.board = []; t.phase = "waiting"; t.toAct = -1; t.handNo = 0; t.smallBlind = base ? base.sb : 25; t.bigBlind = base ? base.bb : 50; t.lastSummary = null; this.handSeen = 0;
@@ -457,7 +517,17 @@ class Room {
         if (seat >= 0) { const p = t.seats[seat]!; p.sittingOut = false; this.missedTurns.delete(p.id); if (this.autoDeal && !t.inProgress() && !this.dealTimer && t.eligibleToPlay() >= 2) this.scheduleDeal(1200); this.broadcast(); }
         return;
       }
-      case "rebuy": if (seat >= 0 && t.rebuy(seat)) { this.sendAll({ t: "chat", from: "Dealer", text: t.seats[seat]!.name + " grabbed a free rebuy (" + t.startingStack.toLocaleString() + " Acid Chips).", at: Date.now() }); if (this.autoDeal && !t.inProgress()) this.scheduleDeal(1500); this.broadcast(); } return;
+      case "rebuy": if (seat >= 0 && c.playerId && this.aoaLinks.has(c.playerId)) {
+        const link = this.aoaLinks.get(c.playerId);
+        void aoaTopup(link).then((add) => {
+          const p = t.seats[seat];
+          if (add > 0 && p) { p.stack += add; p.busted = false; if (this.autoDeal && !t.inProgress()) this.scheduleDeal(1500); }
+          else send(c, { t: "error", error: "No chips left in your wallet." });
+          this.broadcast();
+        });
+        return;
+      }
+      if (seat >= 0 && t.rebuy(seat)) { this.sendAll({ t: "chat", from: "Dealer", text: t.seats[seat]!.name + " grabbed a free rebuy (" + t.startingStack.toLocaleString() + " Acid Chips).", at: Date.now() }); if (this.autoDeal && !t.inProgress()) this.scheduleDeal(1500); this.broadcast(); } return;
       case "emoji": { // v1.3 phone emoji pop-ups beside the sender's seat (max 1-2 per seat, ~1s cooldown)
         if (!this.emojiOn) return;
         const seat = this.table.seatOf(c.playerId || "");
@@ -494,9 +564,14 @@ class Room {
     if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
   }
   leave(c: Client) {
+    if (this.mode === "solo") aoaSetPaused(this, false); // AOA SOLO PAUSE: leaving while paused lets the table carry on
     this.clients.delete(c);
     if (c.pendingSeat !== undefined && !this.table.inProgress()) { this.pending = this.pending.filter((x) => x.c !== c); }
     if (c.playerId) { const s = this.table.seatOf(c.playerId); const p = this.table.seats[s]; if (p && ![...this.clients].some((o) => o.playerId === c.playerId)) { p.connected = false; p.sittingOut = true; } }
+    // Shared wallet: leaving / refreshing / disconnecting cashes the seat back into the wallet (unfinished bets returned).
+    if (c.playerId && c.aoa && ![...this.clients].some((o) => o.playerId === c.playerId)) {
+      if (this.mode === "solo" || false) this.aoaCashOut(c.playerId);
+    }
     if (c.isHost && this.mode !== "solo") { const next = [...this.clients].find((o) => o.role === "tv") || [...this.clients].find((o) => o.role === "player"); if (next) next.isHost = true; }
     if (this.clients.size === 0) this.idleTimer = setTimeout(() => this.destroy(), 10 * 60 * 1000);
     else { this.broadcast(); this.scheduleBot(); }
@@ -506,11 +581,17 @@ class Room {
 
 export function attach(ws: WebSocket) {
   const c: Client = { ws, playerId: null, role: "spectator", name: "Player", room: null, isHost: false };
-  ws.on("message", (raw) => {
+  ws.on("message", async (raw) => {
     let m: any; try { m = JSON.parse(String(raw)); } catch { return; }
     if (m && m.t === "ping") { send(c, { t: "pong", at: Date.now() }); return; }
     if (m.t === "hello") {
       if (c.room) return;
+      c.aoa = aoaLinkFrom(m, "poker");
+      if (c.aoa && m.mode !== "tv") {
+        const chips = await aoaOpen(c.aoa);
+        if (chips === null) c.aoa = null; else c.aoa.seat = chips;
+        if (c.room) return;
+      }
       c.playerId = typeof m.playerId === "string" && /^[\w-]{8,64}$/.test(m.playerId) ? m.playerId : randomUUID();
       const rawName = cleanName(m.name, "");
       const unnamed = !rawName || /^(you|mate)( \d+)?$/i.test(rawName);
@@ -520,7 +601,7 @@ export function attach(ws: WebSocket) {
         c.name = unnamed ? "Player 1" : rawName;
         room.join(c); c.isHost = true;
         if (mode === "tv") { c.role = "tv"; c.playerId = null; }
-        else { c.role = "player"; room.seatHuman(c); }
+        else { c.role = "player"; if (c.aoa) room.aoaLinks.set(c.playerId!, c.aoa); room.seatHuman(c); }
         const bots = Math.max(0, Math.min(5, Number(m.bots ?? (mode === "solo" ? 5 : 0))));
         if (m.pubBots) room.addPubBots(Math.max(1, Math.min(5, Number(m.pubBots === true ? 5 : m.pubBots))));
         else room.addBots(bots);
@@ -539,7 +620,7 @@ export function attach(ws: WebSocket) {
       const wasMidHand = room.table.inProgress();
       room.join(c);
       if (m.spectate) c.role = "spectator";
-      else { c.role = "player"; const seatedAt = room.seatHuman(c); if (seatedAt < 0) { c.role = "spectator"; send(c, { t: "error", error: "Table full — you're watching for now" }); } else if (mode === "hand") { room.table.setBlindPref(seatedAt, true); }
+      else { c.role = "player"; if (c.aoa) room.aoaLinks.set(c.playerId!, c.aoa); const seatedAt = room.seatHuman(c); if (seatedAt < 0) { c.role = "spectator"; send(c, { t: "error", error: "Table full — you're watching for now" }); } else if (mode === "hand") { room.table.setBlindPref(seatedAt, true); }
         // OLL-344: invited friend arrives mid-hand at a solo (1 human + House Players) table -> fresh hand straight away, friend dealt in
         if (seatedAt >= 0 && wasMidHand && humansBefore === 1 && prevSeat < 0) room.freshRestartForFriend(c.name);
         else if (seatedAt >= 0 && wasMidHand && humansBefore >= 2 && prevSeat < 0) { if (c.playerId) room.lateJoin.add(c.playerId); } }
@@ -551,6 +632,20 @@ export function attach(ws: WebSocket) {
     }
     if (c.room) c.room.handle(c, m);
   });
-  ws.on("close", () => { if (c.room) c.room.leave(c); });
+  ws.on("close", () => { if (c.room) c.room.leave(c); else if (c.aoa) void aoaClose(c.aoa, c.aoa.seat || 0); });
 }
 export function roomCount() { return rooms.size; }
+
+// AOA TABLE WALLET: keep-alive; seats left behind by a disconnected multiplayer phone are cashed back after the room ends.
+setInterval(() => {
+  for (const room of rooms.values()) {
+    for (const [pid, link] of room.aoaLinks) {
+      void aoaBeat(link);
+      const s = room.table.seatOf(pid);
+      const p = s >= 0 ? room.table.seats[s] : null;
+      if (p && p.stack <= 0 && !room.table.inProgress()) {
+        void aoaTopup(link).then((add) => { if (add > 0 && p.stack <= 0) { p.stack += add; p.busted = false; room.broadcast(); if (room.autoDeal && !room.dealTimer) room.scheduleDeal(1200); } });
+      }
+    }
+  }
+}, AOA_TABLE_BEAT_MS).unref();

@@ -66,6 +66,8 @@ function Lobby({ onGo }: { onGo: (h: Hello) => void }) {
         </div>
       </div>
       <div className="lobby-links"><a href="/tv">📺 Living-room TV table</a> · <a href="/hand">📱 Phone hand controller</a></div>
+      {/* Save to Contacts for returning players (27 Dec 2026, JS47): plain native vCard link. */}
+      <a className="aoaContactLink" href="/arcades-on-acid.vcf" data-testid="lobby-save-contact" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "6px 16px", margin: "10px auto 0", borderRadius: 14, border: "2px solid #ffd54f", background: "rgba(255,255,255,.08)", color: "#fff", fontWeight: 900, fontSize: 16, textDecoration: "none", touchAction: "manipulation" }}>📇 Save to Contacts</a>
     </div>
   );
 }

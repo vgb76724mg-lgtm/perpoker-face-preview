@@ -203,6 +203,8 @@ export function SettingsDrawer({ onClose, extra }: { onClose: () => void; extra?
         <label className="row dial">Max lines per hand: <b>{v.maxPerHand}</b><input type="range" min={0} max={6} value={v.maxPerHand} onChange={(e) => voiceSlots.setMaxPerHand(Number(e.target.value))} /></label>
         <FreeBadge />
         <p className="muted small">Perpoker Face is part of Arcades on Acid and uses free play-money Acid Chips only. There is no real money, no deposits and no cash-outs. Chips have no value.</p>
+        {/* Save to Contacts (27 Dec 2026, JS47): plain native link to the inline vCard so iOS Safari opens Create New Contact. */}
+        <a className="aoaContactLink" href="/arcades-on-acid.vcf" data-testid="settings-save-contact" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 46, margin: "10px 0 4px", borderRadius: 14, border: "2px solid #ffd54f", background: "rgba(255,255,255,.08)", color: "#fff", fontWeight: 900, fontSize: 17, textDecoration: "none", touchAction: "manipulation" }}>📇 Save to Contacts</a>
       </div>
     </div>
   );
