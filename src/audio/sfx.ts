@@ -2,6 +2,17 @@
 // No samples, no borrowed audio.
 import { fuseBoard } from "../lib/fuseBoard";
 
+
+/** Background tunes only: whisper by half volume, silent at/below 35%. Voices and SFX stay linear. */
+function aoaMusicCurve(v: number) {
+  v = Number(v);
+  if (!isFinite(v)) return 0;
+  v = Math.max(0, Math.min(1, v));
+  if (v <= 0.35) return 0;
+  const t = (v - 0.35) / 0.65;
+  return t * t;
+}
+
 export type MusicStyle = "saloon" | "lounge";
 type Settings = { sfxOn: boolean; musicOn: boolean; volume: number; musicStyle: MusicStyle };
 const KEY = "pf_audio_v1";
@@ -74,7 +85,11 @@ class Sfx {
   }
   apply() {
     if (this.master) this.master.gain.value = this.s.sfxOn ? this.s.volume : 0;
-    if (this.musicGain) this.musicGain.gain.value = this.s.musicOn && this.s.sfxOn ? 0.13 : 0;
+    if (this.musicGain) {
+      const v = this.s.volume;
+      const comp = v > 0 ? aoaMusicCurve(v) / v : 0;
+      this.musicGain.gain.value = this.s.musicOn && this.s.sfxOn ? 0.13 * comp : 0;
+    }
   }
   set(p: Partial<Settings>) {
     const prevStyle = this.s.musicStyle;
