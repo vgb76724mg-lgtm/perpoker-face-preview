@@ -57,6 +57,20 @@ export function playerId(): string {
 export function savedName(): string { try { return localStorage.getItem("pf_name") || ""; } catch { return ""; } }
 export function saveName(n: string) { try { localStorage.setItem("pf_name", n); } catch { /* ignore */ } }
 
+
+// TV resume (items 9/7, JS47): remember this TV's room so a reconnect returns to it; /tv?room=CODE opens that room.
+function tvResume(): { room?: string; watch?: boolean } {
+  try {
+    const q = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+    if (q) return { room: q, watch: true };
+    const saved = sessionStorage.getItem("pf_tv_room") || "";
+    return saved ? { room: saved } : {};
+  } catch { return {}; }
+}
+function tvRemember(code: string) {
+  try { if (location.pathname === "/tv" && code) sessionStorage.setItem("pf_tv_room", code); } catch { /* */ }
+}
+
 export type Hello = { mode: "solo" | "create" | "join" | "tv" | "hand"; room?: string; name?: string; bots?: number; pubBots?: number };
 
 let banterId = 1;
@@ -110,13 +124,13 @@ export function usePoker(hello: Hello | null) {
         setConnected(true);
         // after a reconnect re-join the same room instead of creating a new one
         const h = joinedCode.current && hello.mode !== "tv" ? { mode: "join", room: joinedCode.current, name: hello.name } : hello;
-        ws.send(JSON.stringify({ t: "hello", playerId: playerId(), ...h }));
+        ws.send(JSON.stringify({ t: "hello", playerId: playerId(), ...h, ...(hello.mode === "tv" ? tvResume() : {}) }));
       };
       ws.onmessage = (ev) => {
         lastRx.current = Date.now();
         let m: any;
         try { m = JSON.parse(ev.data); } catch { return; }
-        if (m.t === "welcome") { joinedCode.current = m.room; if (m.chat) setChat(m.chat); }
+        if (m.t === "welcome") { joinedCode.current = m.room; tvRemember(m.room); if (m.chat) setChat(m.chat); }
         else if (m.t === "pong") { /* keepalive reply */ }
         else if (m.t === "state") {
           // Apply the table state FIRST so a sound/voice glitch can never freeze the game on screen.

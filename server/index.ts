@@ -1,3 +1,4 @@
+import { installVenueWs } from "./aoaVenueSide.js";
 import { qrSvgPath } from "./aoaQr.js";
 // Perpoker Face server: static app + /ws/poker. FREE PLAY-MONEY CHIPS ONLY — no real money, deposits or cash-outs.
 import express from "express";
@@ -12,6 +13,8 @@ import { attach, roomCount, roomCodes } from "./rooms.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = [path.resolve(here, "../dist"), path.resolve(process.cwd(), "dist")].find((d) => fs.existsSync(path.join(d, "index.html"))) || path.resolve(process.cwd(), "dist");
 const app = express();
+
+app.get("/api/aoa-room-venue", (req: any, res: any) => { const code = String(req.query.room || "").toUpperCase(); const m = (globalThis as any).__aoaRoomVenue; const v = (m && m.get(code)) || ""; res.set("Cache-Control", "no-store").json({ ok: true, venue: v }); });
 app.disable("x-powered-by");
 app.get("/healthz", (_req, res) => { res.json({ ok: true, rooms: roomCount(), realMoney: false }); });
 // OLL-354: emoji feedback votes (in-memory, capped 200) + best-effort JSONL log on disk (Bingo OLL-349 pattern).
@@ -94,6 +97,7 @@ const keepalive = setInterval(() => {
 }, 10000);
 keepalive.unref?.();
 wss.on("close", () => clearInterval(keepalive));
+installVenueWs(wss, app, "poker");
 
 
 const port = Number(process.env.PORT || 3456);
