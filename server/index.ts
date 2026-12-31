@@ -1,3 +1,5 @@
+import { installVenueWs } from "./aoaVenueSide.js";
+import { qrSvgPath } from "./aoaQr.js";
 // Perpoker Face server: static app + /ws/poker. FREE PLAY-MONEY CHIPS ONLY — no real money, deposits or cash-outs.
 import express from "express";
 import { createServer } from "node:http";
@@ -6,12 +8,14 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
 import { speedStatic, keepMediaCache } from "./speedStatic.js";
-import { attach, roomCount, aoaTrafficSnapshot } from "./rooms.js";
+import { attach, roomCount, aoaTrafficSnapshot, roomCodes } from "./rooms.js";
 import { mountTraffic } from "./aoaTrafficRelay.js"; // anonymous Players & Traffic relay (JS47)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = [path.resolve(here, "../dist"), path.resolve(process.cwd(), "dist")].find((d) => fs.existsSync(path.join(d, "index.html"))) || path.resolve(process.cwd(), "dist");
 const app = express();
+
+app.get("/api/aoa-room-venue", (req: any, res: any) => { const code = String(req.query.room || "").toUpperCase(); const m = (globalThis as any).__aoaRoomVenue; const v = (m && m.get(code)) || ""; res.set("Cache-Control", "no-store").json({ ok: true, venue: v }); });
 app.disable("x-powered-by");
 mountTraffic(app, "poker", aoaTrafficSnapshot); // anonymous Players & Traffic (JS47)
 app.get("/healthz", (_req, res) => { res.json({ ok: true, rooms: roomCount(), realMoney: false }); });
@@ -46,6 +50,22 @@ const AOA_VCARD = [
   "END:VCARD",
   ""
 ].join("\r\n");
+
+// Local join QR for the in-game Txt-a-friend pop-up (item 6, JS47)
+app.get("/qr.svg", (req, res) => {
+  const text = String(req.query.text || "").slice(0, 300);
+  if (!text) return res.status(400).send("missing text");
+  const { size, d } = qrSvgPath(text);
+  res.type("image/svg+xml").set("Cache-Control", "no-store").send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + " " + size + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>');
+});
+
+
+// Hello TV (item 10 fold-in, JS47): public list of room codes currently open, for the Hub "Live TV game on right now" shortcut.
+app.get("/api/live-tv", (_req, res) => {
+  let rooms: string[] = [];
+  try { rooms = roomCodes(); } catch { rooms = []; }
+  res.set("Cache-Control", "no-store").json({ rooms });
+});
 app.get("/arcades-on-acid.vcf", (_req, res) => {
   res.setHeader("Content-Type", "text/vcard; charset=utf-8");
   res.setHeader("Content-Disposition", 'inline; filename="arcades-on-acid.vcf"');
@@ -62,7 +82,7 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 96 * 1024 });
 const alive = new WeakMap<object, boolean>();
 server.on("upgrade", (req, socket, head) => {
   if ((req.url || "").split("?")[0] !== "/ws/poker") { socket.destroy(); return; }
-  wss.handleUpgrade(req, socket, head, (ws) => { alive.set(ws, true); ws.on("pong", () => alive.set(ws, true)); attach(ws); });
+  wss.handleUpgrade(req, socket, head, (ws) => { alive.set(ws, true); ws.on("pong", () => alive.set(ws, true)); wss.emit("connection", ws, req); attach(ws); });
 });
 // Keepalive: protocol ping every 10s. Tunnels / mobile browsers can drop a socket without a close
 // event; a socket that misses a pong is terminated so the client notices and reconnects + resyncs.
@@ -79,6 +99,7 @@ const keepalive = setInterval(() => {
 }, 10000);
 keepalive.unref?.();
 wss.on("close", () => clearInterval(keepalive));
+installVenueWs(wss, app, "poker");
 
 
 const port = Number(process.env.PORT || 3456);

@@ -627,6 +627,24 @@ export function attach(ws: WebSocket) {
       const rawName = cleanName(m.name, "");
       const unnamed = !rawName || /^(you|mate)( \d+)?$/i.test(rawName);
       const mode = m.mode as string;
+      if (mode === "tv") {
+        // Connection resilience + ?room= (items 9/7, JS47): a TV that reconnects, or opens /tv?room=CODE, goes back to that same room.
+        const wantTv = String(m.room || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+        const back = wantTv ? rooms.get(wantTv) : undefined;
+        if (wantTv && !back && m.watch === true) {
+          send(c, { t: "error", fatal: true, error: "Room " + wantTv + " not found. It may have closed." });
+          return;
+        }
+        if (back) {
+          c.room = back;
+          c.role = "tv";
+          c.playerId = null;
+          back.join ? back.join(c) : back.clients.add(c);
+          send(c, { t: "welcome", room: back.code, playerId: c.playerId, role: c.role, mode: back.mode, chat: back.chat });
+          back.broadcast();
+          return;
+        }
+      }
       if (mode === "solo" || mode === "create" || mode === "tv") {
         const room = new Room(mode === "solo" ? "solo" : mode === "tv" ? "tv" : "online");
         c.name = unnamed ? "Player 1" : rawName;
@@ -694,3 +712,5 @@ export function aoaTrafficSnapshot() {
     return { code: room.code, players: humans, tvs, started: room.table.handNo || 0, finished: Math.max(0, (room.table.handNo || 0) - (ph === "showdown" || ph === "waiting" ? 0 : 1)), state: ph };
   });
 }
+// Hello TV (JS47): codes of rooms currently open.
+export function roomCodes() { return [...rooms.keys()].map(String); }
