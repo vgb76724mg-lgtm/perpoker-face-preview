@@ -80,7 +80,7 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 96 * 1024 });
 const alive = new WeakMap<object, boolean>();
 server.on("upgrade", (req, socket, head) => {
   if ((req.url || "").split("?")[0] !== "/ws/poker") { socket.destroy(); return; }
-  wss.handleUpgrade(req, socket, head, (ws) => { alive.set(ws, true); ws.on("pong", () => alive.set(ws, true)); attach(ws); });
+  wss.handleUpgrade(req, socket, head, (ws) => { alive.set(ws, true); ws.on("pong", () => alive.set(ws, true)); wss.emit("connection", ws, req); attach(ws); });
 });
 // Keepalive: protocol ping every 10s. Tunnels / mobile browsers can drop a socket without a close
 // event; a socket that misses a pong is terminated so the client notices and reconnects + resyncs.
