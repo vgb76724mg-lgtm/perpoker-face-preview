@@ -6,12 +6,14 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
 import { speedStatic, keepMediaCache } from "./speedStatic.js";
-import { attach, roomCount } from "./rooms.js";
+import { attach, roomCount, aoaTrafficSnapshot } from "./rooms.js";
+import { mountTraffic } from "./aoaTrafficRelay.js"; // anonymous Players & Traffic relay (JS47)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = [path.resolve(here, "../dist"), path.resolve(process.cwd(), "dist")].find((d) => fs.existsSync(path.join(d, "index.html"))) || path.resolve(process.cwd(), "dist");
 const app = express();
 app.disable("x-powered-by");
+mountTraffic(app, "poker", aoaTrafficSnapshot); // anonymous Players & Traffic (JS47)
 app.get("/healthz", (_req, res) => { res.json({ ok: true, rooms: roomCount(), realMoney: false }); });
 // OLL-354: emoji feedback votes (in-memory, capped 200) + best-effort JSONL log on disk (Bingo OLL-349 pattern).
 const feedbackVotes: Record<string, string>[] = [];
