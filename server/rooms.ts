@@ -2,6 +2,7 @@
 import type { WebSocket } from "ws";
 import { randomInt, randomUUID } from "node:crypto";
 import { aoaLinkFrom, aoaOpen, aoaSync, aoaClose, aoaBeat, aoaTopup, AOA_TABLE_BEAT_MS } from "./aoaTableWallet.js";
+import { aoaHouseReport } from "./aoaHouseBank.js"; // House Bank reporter (JS47)
 import { PokerTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType, type Player } from "./poker/engine.js";
 import { decide, HIGH_ROLLERS, PERSONALITY, pickLine, Personality } from "./poker/bots.js";
 import { safePubRoster, isPubBotKey, isReservedBotName, PUB_PACE_MS, type PubPace } from "./poker/pubBots.js";
@@ -225,7 +226,35 @@ class Room {
   }
   isHostAction(c: Client) { return c.isHost || this.mode === "solo"; }
 
+  // HOUSE BANK (JS47): no rake in Per'poker Face, so the house result is the House Players' (bots') net for the hand.
+  // Reported as staked = the pot, paid out = pot - bots' net, so staked - paid out = bots' net. Hands with no real player are skipped.
+  hbStart: any = null;
+  hbDoneHand = -1;
+  hbReport() {
+    const t: any = this.table;
+    const st = this.hbStart;
+    if (t.phase !== "showdown" || !st || st.handNo !== t.handNo || this.hbDoneHand === t.handNo) return;
+    this.hbDoneHand = t.handNo;
+    const startById = new Map<string, any>();
+    for (const x of st.seats) if (x) startById.set(x.id, x);
+    let humans = 0, botNet = 0, pot = 0;
+    t.seats.forEach((p: any, i: number) => {
+      if (!p) return;
+      const before = startById.get(p.id);
+      if (!p.isBot) { humans++; }
+      if (before && before.bot) botNet += Math.round(p.stack - before.w);
+      if (before) pot += Math.max(0, Math.round(before.w - p.stack));
+    });
+    // players who left mid-hand: their starting chips still count toward the pot
+    for (const x of st.seats) { if (x && !t.seats.some((p: any) => p && p.id === x.id)) { pot += Math.max(0, Math.round(x.w)); if (x.bot) botNet -= Math.round(x.w); } }
+    const won = (t.lastSummary && t.lastSummary.awards || []).reduce((n: number, a: any) => n + (Number(a.amount) || 0), 0);
+    if (won > 0) pot = Math.round(won);
+    if (!humans) return;
+    aoaHouseReport("poker", this.code, pot, pot - botNet);
+  }
+
   broadcast() {
+    try { this.hbReport(); } catch {}
     this.aoaSyncAll();
     for (const c of this.clients) {
       const view = this.table.view(c.role === "player" ? c.playerId : null);
@@ -326,6 +355,8 @@ class Room {
     this.emittedEvents = 0;
     const ok = t.startHand();
     if (!ok) { this.broadcast(); return false; }
+    // HOUSE BANK (JS47): note each seat's chips (stack + blinds) and who is a House Player at the deal.
+    try { this.hbStart = { handNo: t.handNo, seats: t.seats.map((p) => p ? { id: p.id, bot: !!p.isBot, w: p.stack + (p.committed || 0) } : null) }; } catch {}
     this.afterChange();
     return true;
   }
